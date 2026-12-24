@@ -1,0 +1,99 @@
+using Passkeeper.Security;
+using Xunit;
+
+namespace Passkeeper.Tests;
+
+public class TotpTests
+{
+    // RFC 6238 Appendix B test vectors (8 digits, T = 59s).
+    private static readonly DateTime T59 = DateTime.UnixEpoch.AddSeconds(59);
+
+    [Theory]
+    [InlineData("SHA1", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "94287082")]
+    [InlineData("SHA256", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA", "46119246")]
+    [InlineData("SHA512", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA", "90693936")]
+    public void Rfc6238Vectors(string algorithm, string secret, string expected) =>
+        Assert.Equal(expected, Totp.Generate(new TotpParameters(secret, algorithm, 8, 30), T59));
+
+    [Fact]
+    public void SixDigitCodeIsTruncatedVector() =>
+        Assert.Equal("287082", Totp.Generate(new TotpParameters("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"), T59));
+
+    [Fact]
+    public void SecretIsNormalised() =>
+        Assert.Equal("287082", Totp.Generate(new TotpParameters("gezd gnbv-gy3t qojq gezd gnbv gy3t qojq"), T59));
+
+    [Theory]
+    [InlineData(0, 30)]
+    [InlineData(29, 1)]
+    [InlineData(30, 30)]
+    [InlineData(59, 1)]
+    public void SecondsRemaining(int unix, int expected) =>
+        Assert.Equal(expected, Totp.SecondsRemaining(30, DateTime.UnixEpoch.AddSeconds(unix)));
+
+    [Theory]
+    [InlineData("JBSWY3DPEHPK3PXP", true)]
+    [InlineData("jbsw y3dp ehpk 3pxp", true)]
+    [InlineData("", false)]
+    [InlineData("SHORT", false)]
+    [InlineData("NOT-BASE32-1890!!!!", false)]
+    public void SecretValidation(string secret, bool valid) => Assert.Equal(valid, Totp.IsValidSecret(secret));
+
+    [Fact]
+    public void ParsesOtpauthUri()
+    {
+        bool ok = Totp.TryParseUri("otpauth://totp/GitHub:me%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub&digits=8&period=60&algorithm=SHA256",
+            out string account, out string issuer, out TotpParameters p);
+        Assert.True(ok);
+        Assert.Equal("me@example.com", account);
+        Assert.Equal("GitHub", issuer);
+        Assert.Equal(new TotpParameters("JBSWY3DPEHPK3PXP", "SHA256", 8, 60), p);
+    }
+
+    [Theory]
+    [InlineData("https://example.com")]
+    [InlineData("otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP")]
+    [InlineData("otpauth://totp/x")]
+    public void RejectsBadUris(string uri) => Assert.False(Totp.TryParseUri(uri, out _, out _, out _));
+}
+
+public class PinPolicyTests
+{
+    [Theory]
+    [InlineData("482915", true)]
+    [InlineData("48291", false)]
+    [InlineData("4829150", false)]
+    [InlineData("48a915", false)]
+    public void Format(string pin, bool valid) => Assert.Equal(valid, PinPolicy.IsValidFormat(pin));
+
+    [Theory]
+    [InlineData("000000", true)]
+    [InlineData("123456", true)]
+    [InlineData("654321", true)]
+    [InlineData("121212", true)]
+    [InlineData("482915", false)]
+    public void Weak(string pin, bool weak) => Assert.Equal(weak, PinPolicy.IsTooWeak(pin));
+
+    [Fact]
+    public void HashVerifiesAndIsSalted()
+    {
+        string a = PinPolicy.Hash("482915");
+        string b = PinPolicy.Hash("482915");
+        Assert.NotEqual(a, b);
+        Assert.True(PinPolicy.Verify("482915", a));
+        Assert.False(PinPolicy.Verify("482916", a));
+        Assert.False(PinPolicy.Verify("482915", null));
+        Assert.False(PinPolicy.Verify("482915", "garbage"));
+    }
+
+    [Theory]
+    [InlineData(4, 0)]
+    [InlineData(5, 30)]
+    [InlineData(6, 60)]
+    [InlineData(7, 300)]
+    [InlineData(8, 900)]
+    [InlineData(9, 3600)]
+    [InlineData(100, 3600)]
+    public void Lockout(int failures, int seconds) =>
+        Assert.Equal(TimeSpan.FromSeconds(seconds), PinPolicy.LockoutFor(failures));
+}
