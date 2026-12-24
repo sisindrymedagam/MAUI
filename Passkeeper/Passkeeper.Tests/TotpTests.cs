@@ -145,3 +145,38 @@ public class BackupCryptoTests
         Assert.Throws<BackupException>(() => BackupCrypto.Decrypt(new byte[100], "whatever password"));
     }
 }
+
+public class PasswordGeneratorTests
+{
+    [Fact]
+    public void HonoursLengthAndClasses()
+    {
+        for (int i = 0; i < 200; i++)
+        {
+            string pw = PasswordGenerator.Generate(12, true, true, true, true)!;
+            Assert.Equal(12, pw.Length);
+            Assert.Contains(pw, char.IsAsciiLetterLower);
+            Assert.Contains(pw, char.IsAsciiLetterUpper);
+            Assert.Contains(pw, char.IsAsciiDigit);
+            Assert.Contains(pw, c => PasswordGenerator.Special.Contains(c));
+        }
+    }
+
+    [Fact]
+    public void OnlySelectedClassesAreUsed()
+    {
+        string pw = PasswordGenerator.Generate(64, false, false, true, false)!;
+        Assert.All(pw, c => Assert.True(char.IsAsciiDigit(c)));
+    }
+
+    [Fact]
+    public void NothingSelectedOrTooShortReturnsNull()
+    {
+        Assert.Null(PasswordGenerator.Generate(12, false, false, false, false));
+        Assert.Null(PasswordGenerator.Generate(3, true, true, true, true));
+    }
+
+    [Fact]
+    public void OutputsDiffer() =>
+        Assert.NotEqual(PasswordGenerator.Generate(24, true, true, true, true), PasswordGenerator.Generate(24, true, true, true, true));
+}

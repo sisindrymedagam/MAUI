@@ -17,5 +17,6 @@
     <Compile Include="..\Passkeeper\Security\Totp.cs" Link="Totp.cs" />
     <Compile Include="..\Passkeeper\Security\PinPolicy.cs" Link="PinPolicy.cs" />
     <Compile Include="..\Passkeeper\Security\BackupCrypto.cs" Link="BackupCrypto.cs" />
+    <Compile Include="..\Passkeeper\Security\PasswordGenerator.cs" Link="PasswordGenerator.cs" />
   </ItemGroup>
 </Project>

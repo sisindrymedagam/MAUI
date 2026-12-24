@@ -1,4 +1,4 @@
-﻿using System.Text;
+﻿using Passkeeper.Security;
 
 namespace Passkeeper.Features.Password.Views;
 
@@ -7,7 +7,7 @@ public partial class GeneratePasswordView : ContentView
     public GeneratePasswordView()
     {
         InitializeComponent();
-        LengthSlider.Value = new Random().Next(8, 24);
+        LengthSlider.Value = 16;
         GeneratePassword();
         _ = new MauiIcon();
     }
@@ -28,8 +28,8 @@ public partial class GeneratePasswordView : ContentView
         string password = GeneratedPasswordLabel.Text;
         if (!string.IsNullOrWhiteSpace(password) && !password.StartsWith('⚠'))
         {
-            await Clipboard.SetTextAsync(password);
-            await ToastHelper.ShowAsync("Password copied to clipboard.");
+            await ClipboardHelper.CopySensitiveAsync(password);
+            await ToastHelper.ShowAsync("Password copied (clears in 30s).");
         }
         else
         {
@@ -39,33 +39,9 @@ public partial class GeneratePasswordView : ContentView
 
     private void GeneratePassword()
     {
-        int length = (int)LengthSlider.Value;
-        StringBuilder sb = new();
-        Random random = new();
+        string? password = PasswordGenerator.Generate((int)LengthSlider.Value,
+            LowercaseSwitch.IsToggled, UppercaseSwitch.IsToggled, NumbersSwitch.IsToggled, SpecialSwitch.IsToggled);
 
-        string lowercase = "abcdefghijklmnopqrstuvwxyz";
-        string uppercase = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        string numbers = "0123456789";
-        string special = "!@#$%^&*()_+-=[]{}|;:,.<>?";
-
-        string charset = "";
-        if (LowercaseSwitch.IsToggled) charset += lowercase;
-        if (UppercaseSwitch.IsToggled) charset += uppercase;
-        if (NumbersSwitch.IsToggled) charset += numbers;
-        if (SpecialSwitch.IsToggled) charset += special;
-
-        if (string.IsNullOrEmpty(charset))
-        {
-            GeneratedPasswordLabel.Text = "⚠ Please select at least one character type.";
-            return;
-        }
-
-        for (int i = 0; i < length; i++)
-        {
-            int index = random.Next(charset.Length);
-            sb.Append(charset[index]);
-        }
-
-        GeneratedPasswordLabel.Text = sb.ToString();
+        GeneratedPasswordLabel.Text = password ?? "⚠ Please select at least one character type.";
     }
 }

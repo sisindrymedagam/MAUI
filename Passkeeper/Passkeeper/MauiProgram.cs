@@ -32,6 +32,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<MFAService>();
         builder.Services.AddSingleton<Passkeeper.Services.BackupService>();
 
+        // File/trace logging is Debug-only: Release builds must never persist diagnostics that could include vault data.
+#if DEBUG
         builder.Logging
             .AddTraceLogger(
                 options =>
@@ -54,6 +56,9 @@ public static class MauiProgram
                     options.MinLevel = Microsoft.Extensions.Logging.LogLevel.Information;
                     options.MaxLevel = Microsoft.Extensions.Logging.LogLevel.Critical;
                 });
+#else
+        builder.Logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.None);
+#endif
 
         builder.Services.AddSingleton(LogOperatorRetriever.Instance);
 
