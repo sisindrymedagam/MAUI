@@ -1,3 +1,5 @@
+﻿using Passkeeper.Security;
+
 namespace Passkeeper.Features.Settings.Pages;
 
 public partial class AppSettingsPage : ContentPage
@@ -84,23 +86,39 @@ public partial class AppSettingsPage : ContentPage
             "This will permanently delete all your passwords and settings. This action cannot be undone.",
             "Clear All", "Cancel");
 
-        if (confirm)
+        if (!confirm)
+            return;
+
+        if (await PinService.HasPinAsync())
         {
-            try
+            string? entered = await DisplayPromptAsync("Confirm PIN", "Enter your PIN to erase all data:",
+                keyboard: Keyboard.Numeric, maxLength: PinPolicy.PinLength);
+            if (string.IsNullOrEmpty(entered) || await PinService.VerifyAsync(entered) != PinResult.Success)
             {
-                // Clear all stored data
-                SecureStorage.Remove("app_pin");
-                Preferences.Clear();
-
-                await DisplayAlert("Success", "All data has been cleared. The app will restart.", "OK");
-
-                // Restart the app
-                Application.Current?.Quit();
+                await DisplayAlert("Error", "PIN verification failed. Nothing was deleted.", "OK");
+                return;
             }
-            catch (Exception ex)
-            {
-                await DisplayAlert("Error", $"Failed to clear data: {ex.Message}", "OK");
-            }
+        }
+
+        try
+        {
+            VaultDatabase vault = Handler?.MauiContext?.Services.GetRequiredService<VaultDatabase>()
+                ?? throw new InvalidOperationException("Vault service unavailable.");
+            await vault.DestroyAsync();
+
+            string logs = Path.Combine(FileSystem.AppDataDirectory, "Logs");
+            if (Directory.Exists(logs))
+                Directory.Delete(logs, recursive: true);
+
+            SecureStorage.RemoveAll();
+            Preferences.Clear();
+
+            await DisplayAlert("Success", "All data has been erased. The app will close.", "OK");
+            Application.Current?.Quit();
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Error", $"Failed to clear data: {ex.Message}", "OK");
         }
     }
 }
