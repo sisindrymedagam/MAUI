@@ -77,21 +77,14 @@
                    BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
                    BorderColor="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}">
                 <VerticalStackLayout Spacing="16">
-                    <Label Text="🔄 App Updates" 
+                    <Label Text="ℹ️ App Version" 
                            FontSize="20" 
                            FontAttributes="Bold"
                            TextColor="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
                     
-                    <Label Text="Check for app updates and new features" 
+                    <Label Text="Installed version of Passkeeper" 
                            FontSize="14"
                            TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}" />
-                    
-                    <Button Text="Check for Updates" 
-                            BackgroundColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource Primary}}"
-                            TextColor="White"
-                            CornerRadius="12"
-                            Padding="20,12"
-                            Clicked="OnCheckForUpdatesClicked" />
                     
                     <Label x:Name="AppVersionLabel" 
                            FontSize="14"

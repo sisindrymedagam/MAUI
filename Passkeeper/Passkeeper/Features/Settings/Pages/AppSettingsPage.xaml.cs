@@ -55,19 +55,6 @@ public partial class AppSettingsPage : ContentPage
 #endif
     }
 
-    private async void OnCheckForUpdatesClicked(object sender, EventArgs e)
-    {
-#if ANDROID
-        string url = $"https://play.google.com/store/apps/details?id={AppInfo.PackageName}";
-#elif IOS
-        var appStoreId = "1234567890"; // TODO: Replace with your app's ID
-        var url = $"https://apps.apple.com/app/id{appStoreId}";
-#else
-        string url = "https://yourwebsite.com";
-#endif
-        await Launcher.Default.OpenAsync(url);
-    }
-
     /// <summary>Re-checks the PIN (when one is set) before secrets leave or enter the vault.</summary>
     private async Task<bool> ConfirmPinAsync(string message)
     {

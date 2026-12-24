@@ -101,9 +101,6 @@
     <Compile Update="Features\Settings\Pages\SecuritySettingsPage.xaml.cs">
       <DependentUpon>SecuritySettingsPage.xaml</DependentUpon>
     </Compile>
-    <Compile Update="Features\Settings\Pages\NotificationSettingsPage.xaml.cs">
-      <DependentUpon>NotificationSettingsPage.xaml</DependentUpon>
-    </Compile>
     <Compile Update="Features\Settings\Pages\AppSettingsPage.xaml.cs">
       <DependentUpon>AppSettingsPage.xaml</DependentUpon>
     </Compile>
@@ -149,9 +146,6 @@
     <MauiXaml Update="Features\Settings\Pages\AboutPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </MauiXaml>
-    <MauiXaml Update="Features\Settings\Pages\FeedbackPage.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </MauiXaml>
     <MauiXaml Update="Features\Settings\Pages\HelpPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </MauiXaml>
@@ -159,9 +153,6 @@
       <Generator>MSBuild:Compile</Generator>
     </MauiXaml>
     <MauiXaml Update="Features\Settings\Pages\SecuritySettingsPage.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </MauiXaml>
-    <MauiXaml Update="Features\Settings\Pages\NotificationSettingsPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </MauiXaml>
     <MauiXaml Update="Features\Settings\Pages\AppSettingsPage.xaml">

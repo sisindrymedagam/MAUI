@@ -30,6 +30,10 @@ public class PasswordStorageService
     public async Task<int> SaveAsync(Models.PasswordDto item)
     {
         await InitializeAsync();
+        DateTime now = DateTime.UtcNow;
+        if (item.CreatedAtUtc == default)
+            item.CreatedAtUtc = now;
+        item.UpdatedAtUtc = now;
         return await (item.Id == 0 ? _database.InsertAsync(item) : _database.UpdateAsync(item));
     }
 

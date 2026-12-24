@@ -84,11 +84,6 @@ public partial class PasswordListPage : ContentPage
         Navigation.PushAsync(new HelpPage());
     }
 
-    private void OnFeedbackTapped(object sender, EventArgs e)
-    {
-        Navigation.PushAsync(new FeedbackPage());
-    }
-
     private void HideTabBar(object sender, EventArgs e)
     {
         TabBarHelper.HideTabBar(this);

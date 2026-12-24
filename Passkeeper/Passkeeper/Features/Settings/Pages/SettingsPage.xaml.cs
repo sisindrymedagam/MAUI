@@ -1,4 +1,4 @@
-namespace Passkeeper.Features.Settings.Pages;
+﻿namespace Passkeeper.Features.Settings.Pages;
 
 public partial class SettingsPage : ContentPage
 {
@@ -10,11 +10,6 @@ public partial class SettingsPage : ContentPage
     private async void OnSecuritySettingsClicked(object sender, EventArgs e)
     {
         await Navigation.PushAsync(new SecuritySettingsPage());
-    }
-
-    private async void OnNotificationSettingsClicked(object sender, EventArgs e)
-    {
-        await Navigation.PushAsync(new NotificationSettingsPage());
     }
 
     private async void OnAppSettingsClicked(object sender, EventArgs e)
@@ -30,10 +25,5 @@ public partial class SettingsPage : ContentPage
     private async void OnHelpClicked(object sender, EventArgs e)
     {
         await Navigation.PushAsync(new HelpPage());
-    }
-
-    private async void OnFeedbackClicked(object sender, EventArgs e)
-    {
-        await Navigation.PushAsync(new FeedbackPage());
     }
 }
