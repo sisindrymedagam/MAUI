@@ -97,3 +97,51 @@ public class PinPolicyTests
     public void Lockout(int failures, int seconds) =>
         Assert.Equal(TimeSpan.FromSeconds(seconds), PinPolicy.LockoutFor(failures));
 }
+
+public class BackupCryptoTests
+{
+    private static BackupData Sample() => new(1, DateTime.UtcNow,
+        [new BackupPassword("https://a.example", "me", "p@ss", "note", "A", DateTime.UtcNow, DateTime.UtcNow)],
+        [new BackupCode("me", "A", "JBSWY3DPEHPK3PXP", "SHA1", 6, 30, DateTime.UtcNow, DateTime.UtcNow)]);
+
+    [Fact]
+    public void RoundTrips()
+    {
+        BackupData original = Sample();
+        byte[] file = BackupCrypto.Encrypt(original, "correct horse battery");
+        BackupData restored = BackupCrypto.Decrypt(file, "correct horse battery");
+        Assert.Equal(original.Passwords, restored.Passwords);
+        Assert.Equal(original.Codes, restored.Codes);
+    }
+
+    [Fact]
+    public void FileDoesNotContainPlaintext()
+    {
+        byte[] file = BackupCrypto.Encrypt(Sample(), "correct horse battery");
+        string text = System.Text.Encoding.UTF8.GetString(file);
+        Assert.DoesNotContain("p@ss", text);
+        Assert.DoesNotContain("JBSWY3DPEHPK3PXP", text);
+    }
+
+    [Fact]
+    public void WrongPasswordFails() =>
+        Assert.Throws<BackupException>(() => BackupCrypto.Decrypt(BackupCrypto.Encrypt(Sample(), "correct horse battery"), "wrong password!!"));
+
+    [Fact]
+    public void TamperingFails()
+    {
+        byte[] file = BackupCrypto.Encrypt(Sample(), "correct horse battery");
+        file[^20] ^= 0x01;
+        Assert.Throws<BackupException>(() => BackupCrypto.Decrypt(file, "correct horse battery"));
+        byte[] header = BackupCrypto.Encrypt(Sample(), "correct horse battery");
+        header[7] ^= 0x01; // salt byte: changes key and associated data
+        Assert.Throws<BackupException>(() => BackupCrypto.Decrypt(header, "correct horse battery"));
+    }
+
+    [Fact]
+    public void RejectsShortPasswordAndForeignFiles()
+    {
+        Assert.Throws<BackupException>(() => BackupCrypto.Encrypt(Sample(), "short"));
+        Assert.Throws<BackupException>(() => BackupCrypto.Decrypt(new byte[100], "whatever password"));
+    }
+}

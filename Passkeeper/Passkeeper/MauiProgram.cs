@@ -30,6 +30,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<VaultDatabase>();
         builder.Services.AddSingleton<PasswordStorageService>();
         builder.Services.AddSingleton<MFAService>();
+        builder.Services.AddSingleton<Passkeeper.Services.BackupService>();
 
         builder.Logging
             .AddTraceLogger(

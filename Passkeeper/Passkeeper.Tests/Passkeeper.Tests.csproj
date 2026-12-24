@@ -16,5 +16,6 @@
     <!-- Pure logic shared with the MAUI app (no MAUI dependencies). -->
     <Compile Include="..\Passkeeper\Security\Totp.cs" Link="Totp.cs" />
     <Compile Include="..\Passkeeper\Security\PinPolicy.cs" Link="PinPolicy.cs" />
+    <Compile Include="..\Passkeeper\Security\BackupCrypto.cs" Link="BackupCrypto.cs" />
   </ItemGroup>
 </Project>

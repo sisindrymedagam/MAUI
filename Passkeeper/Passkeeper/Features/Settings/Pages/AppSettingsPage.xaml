@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Passkeeper.Features.Settings.Pages.AppSettingsPage"
@@ -115,12 +115,19 @@
                            TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}" />
                     
                     <VerticalStackLayout Spacing="12">
-                        <Button Text="Export Data" 
+                        <Button Text="Export Encrypted Backup" 
                                 BackgroundColor="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
                                 TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"
                                 CornerRadius="12"
                                 Padding="20,12"
                                 Clicked="OnExportDataClicked" />
+                        
+                        <Button Text="Restore From Backup" 
+                                BackgroundColor="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                                TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"
+                                CornerRadius="12"
+                                Padding="20,12"
+                                Clicked="OnRestoreBackupClicked" />
                         
                         <Button Text="Clear All Data" 
                                 BackgroundColor="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"

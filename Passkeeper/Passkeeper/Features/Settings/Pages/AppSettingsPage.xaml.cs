@@ -1,4 +1,5 @@
 ﻿using Passkeeper.Security;
+using Passkeeper.Services;
 
 namespace Passkeeper.Features.Settings.Pages;
 
@@ -67,16 +68,97 @@ public partial class AppSettingsPage : ContentPage
         await Launcher.Default.OpenAsync(url);
     }
 
+    /// <summary>Re-checks the PIN (when one is set) before secrets leave or enter the vault.</summary>
+    private async Task<bool> ConfirmPinAsync(string message)
+    {
+        if (!await PinService.HasPinAsync())
+            return true;
+
+        string? entered = await DisplayPromptAsync("Confirm PIN", message,
+            keyboard: Keyboard.Numeric, maxLength: PinPolicy.PinLength);
+        if (!string.IsNullOrEmpty(entered) && await PinService.VerifyAsync(entered) == PinResult.Success)
+            return true;
+
+        await DisplayAlert("Error", "PIN verification failed.", "OK");
+        return false;
+    }
+
+    private BackupService GetBackupService() =>
+        Handler?.MauiContext?.Services.GetRequiredService<BackupService>()
+        ?? throw new InvalidOperationException("Backup service unavailable.");
+
     private async void OnExportDataClicked(object sender, EventArgs e)
     {
         try
         {
-            // TODO: Implement data export functionality
-            await DisplayAlert("Export Data", "Data export feature will be implemented in a future update.", "OK");
+            if (!await ConfirmPinAsync("Enter your PIN to export a backup:"))
+                return;
+
+            string? password = await DisplayPromptAsync("Backup password",
+                $"Choose a password to encrypt the backup (min {BackupCrypto.MinPasswordLength} characters). You will need it to restore. It cannot be recovered.",
+                maxLength: 128);
+            if (string.IsNullOrEmpty(password))
+                return;
+            if (password.Length < BackupCrypto.MinPasswordLength)
+            {
+                await DisplayAlert("Too short", $"Use at least {BackupCrypto.MinPasswordLength} characters.", "OK");
+                return;
+            }
+            string? again = await DisplayPromptAsync("Confirm password", "Enter the backup password again:", maxLength: 128);
+            if (again != password)
+            {
+                await DisplayAlert("Error", "Passwords don't match.", "OK");
+                return;
+            }
+
+            if (await GetBackupService().ExportAsync(password))
+                await DisplayAlert("Backup saved", "Keep the file and its password somewhere safe.", "OK");
         }
         catch (Exception ex)
         {
             await DisplayAlert("Error", $"Failed to export data: {ex.Message}", "OK");
+        }
+    }
+
+    private async void OnRestoreBackupClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            if (!await ConfirmPinAsync("Enter your PIN to restore a backup:"))
+                return;
+
+            FileResult? picked = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Select a Passkeeper backup" });
+            if (picked is null)
+                return;
+
+            byte[] file;
+            await using (Stream stream = await picked.OpenReadAsync())
+            {
+                if (stream.CanSeek && stream.Length > 50 * 1024 * 1024)
+                {
+                    await DisplayAlert("Error", "That file is too large to be a Passkeeper backup.", "OK");
+                    return;
+                }
+                using MemoryStream buffer = new();
+                await stream.CopyToAsync(buffer);
+                file = buffer.ToArray();
+            }
+
+            string? password = await DisplayPromptAsync("Backup password", "Enter the password used when the backup was created:", maxLength: 128);
+            if (string.IsNullOrEmpty(password))
+                return;
+
+            RestoreResult r = await GetBackupService().RestoreAsync(file, password);
+            await DisplayAlert("Restore complete",
+                $"Passwords added: {r.PasswordsAdded} (skipped {r.PasswordsSkipped} duplicates)\n2FA codes added: {r.CodesAdded} (skipped {r.CodesSkipped} duplicates)", "OK");
+        }
+        catch (BackupException ex)
+        {
+            await DisplayAlert("Restore failed", ex.Message, "OK");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Error", $"Failed to restore: {ex.Message}", "OK");
         }
     }
 
