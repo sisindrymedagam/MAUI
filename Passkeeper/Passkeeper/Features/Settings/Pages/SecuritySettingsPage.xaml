@@ -105,6 +105,11 @@
                             <x:String>1 hour</x:String>
                         </Picker.Items>
                     </Picker>
+
+                    <Label Text="Autofill" FontSize="18" FontAttributes="Bold" Margin="0,16,0,0" />
+                    <Label Text="Fill saved logins in your browser and apps. Passkeeper asks for your PIN each time."
+                           FontSize="14" />
+                    <Button x:Name="AutofillButton" Text="Enable autofill service" Clicked="OnEnableAutofillClicked" />
                 </VerticalStackLayout>
             </Frame>
 

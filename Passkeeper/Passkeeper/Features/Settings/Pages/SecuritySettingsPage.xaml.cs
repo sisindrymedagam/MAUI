@@ -154,6 +154,21 @@ public partial class SecuritySettingsPage : ContentPage
         }
     }
 
+    private async void OnEnableAutofillClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            Android.Content.Intent intent = new(Android.Provider.Settings.ActionRequestSetAutofillService);
+            intent.SetData(Android.Net.Uri.Parse("package:" + AppInfo.PackageName));
+            intent.AddFlags(Android.Content.ActivityFlags.NewTask);
+            Android.App.Application.Context.StartActivity(intent);
+        }
+        catch (Exception)
+        {
+            await DisplayAlert("Autofill", "Open Android Settings → Passwords & accounts → Autofill service and choose Passkeeper.", "OK");
+        }
+    }
+
     private void ResetBiometricSwitch(bool value)
     {
         _suppressBiometricEvent = true;

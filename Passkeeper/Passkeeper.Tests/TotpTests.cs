@@ -213,3 +213,20 @@ public class CsvImporterTests
     public void RejectsUnknownFormat() =>
         Assert.Throws<BackupException>(() => CsvImporter.Parse("a,b,c\n1,2,3\n"));
 }
+
+public class CredentialMatcherTests
+{
+    [Theory]
+    [InlineData("https://example.com/login", "example.com", "com.x", true)]
+    [InlineData("example.com", "example.com", "com.x", true)]
+    [InlineData("https://example.com", "login.example.com", "com.x", true)]
+    [InlineData("https://example.com", "evilexample.com", "com.x", false)]
+    [InlineData("https://example.com", "example.com.evil.io", "com.x", false)]
+    [InlineData("https://login.example.com", "example.com", "com.x", false)]
+    [InlineData("https://example.com", "", "com.x", false)]
+    [InlineData("androidapp://com.bank.app", "", "com.bank.app", true)]
+    [InlineData("androidapp://com.bank.app", "", "com.evil.app", false)]
+    [InlineData("", "example.com", "com.x", false)]
+    public void Matches(string saved, string domain, string package, bool expected) =>
+        Assert.Equal(expected, Passkeeper.Platforms.Android.Autofill.CredentialMatcher.Matches(saved, domain, package));
+}

@@ -57,7 +57,7 @@ public static class MauiProgram
                     options.MaxLevel = Microsoft.Extensions.Logging.LogLevel.Critical;
                 });
 #else
-        builder.Logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.None);
+        Microsoft.Extensions.Logging.LoggingBuilderExtensions.SetMinimumLevel(builder.Logging, Microsoft.Extensions.Logging.LogLevel.None);
 #endif
 
         builder.Services.AddSingleton(LogOperatorRetriever.Instance);
