@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:icon="http://www.aathifmahir.com/dotnet/2022/maui/icons"
@@ -152,7 +152,7 @@
             <components:BottomSheetComponent.SheetContent>
                 <VerticalStackLayout Padding="20" Spacing="20">
                     
-                    <Label Text="Add Authenticator Code" 
+                    <Label x:Name="SheetTitle" Text="Add Authenticator Code" 
                            FontSize="24" 
                            FontAttributes="Bold"
                            TextColor="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
@@ -172,7 +172,8 @@
                            TextColor="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
                     
                     <Entry x:Name="SecretEntry" 
-                           Placeholder="Secret Key"
+                           IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" Keyboard="Plain"
+                           Placeholder="Secret key or otpauth:// link"
                            PlaceholderColor="{AppThemeBinding Light={StaticResource Gray400}, Dark={StaticResource Gray500}}"
                            TextColor="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
                     
@@ -181,7 +182,7 @@
                                 Style="{StaticResource SecondaryButton}"
                                 HorizontalOptions="FillAndExpand"
                                 Clicked="OnCancelAdd" />
-                        <Button Text="Add Code" 
+                        <Button x:Name="ConfirmButton" Text="Add Code" 
                                 Style="{StaticResource PrimaryButton}"
                                 HorizontalOptions="FillAndExpand"
                                 Clicked="OnConfirmAdd" />
