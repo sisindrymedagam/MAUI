@@ -15,7 +15,7 @@ namespace Loop.MAUI
             builder
                 .UseMauiApp<App>()
                 .UseMauiCommunityToolkit()
-                .UseMauiCommunityToolkitMediaElement()
+                .UseMauiCommunityToolkitMediaElement(isAndroidForegroundServiceEnabled: false)
                 .UseFluentMauiIcons()
                 .ConfigureFonts(fonts =>
                 {

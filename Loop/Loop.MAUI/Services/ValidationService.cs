@@ -38,18 +38,8 @@ public class ValidationService : IValidationService
         if (string.IsNullOrWhiteSpace(password))
             return ValidationResult.Failure("Password is required");
 
-        if (password.Length < 6)
-            return ValidationResult.Failure("Password must be at least 6 characters long");
-
         if (password.Length > 128)
             return ValidationResult.Failure("Password is too long");
-
-        // Check for at least one letter and one number
-        bool hasLetter = password.Any(char.IsLetter);
-        bool hasNumber = password.Any(char.IsDigit);
-
-        if (!hasLetter || !hasNumber)
-            return ValidationResult.Failure("Password must contain at least one letter and one number");
 
         return ValidationResult.Success();
     }

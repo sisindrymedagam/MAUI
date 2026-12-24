@@ -1,18 +1,31 @@
-﻿using Loop.MAUI.Models;
+using Loop.MAUI.Models;
 using SQLite;
 
 namespace Loop.MAUI.Services;
 public class ShortsDatabase
 {
-    private SQLiteAsyncConnection database;
+    private SQLiteAsyncConnection? database;
+    private readonly SemaphoreSlim _initLock = new(1, 1);
 
     private async Task Init()
     {
         if (database is not null)
             return;
 
-        database = new SQLiteAsyncConnection(Constants.DatabasePath, Constants.Flags);
-        CreateTableResult result = await database.CreateTableAsync<ShortsListDto>();
+        await _initLock.WaitAsync();
+        try
+        {
+            if (database is not null)
+                return;
+
+            SQLiteAsyncConnection conn = new(Constants.DatabasePath, Constants.Flags);
+            await conn.CreateTableAsync<ShortsListDto>();
+            database = conn;
+        }
+        finally
+        {
+            _initLock.Release();
+        }
     }
 
     // Save or update shorts
@@ -21,41 +34,44 @@ public class ShortsDatabase
         await Init();
 
         if (force)
-            await database.DeleteAllAsync<ShortsListDto>();
+            await database!.DeleteAllAsync<ShortsListDto>();
 
-        foreach (ShortsListDto s in shorts)
+        await database!.RunInTransactionAsync(conn =>
         {
-            await database.InsertOrReplaceAsync(s);
-        }
+            foreach (ShortsListDto s in shorts)
+                conn.InsertOrReplace(s);
+        });
     }
 
     // Delete shorts by id
     public async Task DeleteShortsAsync(IEnumerable<int> ids)
     {
         await Init();
-        foreach (int id in ids)
+        await database!.RunInTransactionAsync(conn =>
         {
-            await database.DeleteAsync<ShortsListDto>(id);
-        }
+            foreach (int id in ids)
+                conn.Delete<ShortsListDto>(id);
+        });
     }
 
     // Get all shorts
     public async Task<List<ShortsListDto>> GetShortsAsync()
     {
         await Init();
-        return await database.Table<ShortsListDto>().OrderByDescending(s => s.Id).ToListAsync();
+        return await database!.Table<ShortsListDto>().OrderByDescending(s => s.Id).ToListAsync();
     }
 
-    // Get all shorts
+    // Count shorts
     public async Task<int> GetShortsCountAsync()
     {
         await Init();
-        return await database.Table<ShortsListDto>().CountAsync();
+        return await database!.Table<ShortsListDto>().CountAsync();
     }
 
     // Delete all shorts
     public async Task DeleteAllShortsAsync()
     {
-        await database.DeleteAllAsync<ShortsListDto>();
+        await Init();
+        await database!.DeleteAllAsync<ShortsListDto>();
     }
 }

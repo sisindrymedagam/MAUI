@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Loop.MAUI.MainPage"
@@ -18,7 +18,7 @@
           WidthRequest="{Binding Source={x:Reference RootGrid}, Path=Height, Converter={StaticResource AspectRatioConverter}, ConverterParameter=9:16}">
             <!-- Full screen video -->
             <ctk:MediaElement x:Name="Player"
-                          Source="{Binding CurrentVideo.URL}"
+                          Source="{Binding CurrentVideo.LocalPath}"
                           ShouldAutoPlay="True"
                           ShouldLoopPlayback="True"
                               ShouldKeepScreenOn="True"

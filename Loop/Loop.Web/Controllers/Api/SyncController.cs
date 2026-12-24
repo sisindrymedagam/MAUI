@@ -1,4 +1,4 @@
-﻿using Loop.Web.Data;
+using Loop.Web.Data;
 using Loop.Web.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -29,12 +29,16 @@ public class SyncController(ApplicationDbContext context) : ControllerBase
     /// </returns>
     /// <response code="200">Returns updates and deletes for the client to apply.</response>
     [HttpGet]
-    public IActionResult Index([FromQuery] DateTime? lastSync)
+    public async Task<IActionResult> Index([FromQuery] DateTime? lastSync)
     {
+        DateTime serverTime = DateTime.UtcNow;
+        // Small overlap guards against rows committed just after the previous sync time was taken;
+        // clients upsert by Id so re-delivery is harmless.
+        DateTime? since = lastSync?.ToUniversalTime().AddMinutes(-2);
         SyncDto<ShortsListDto> syncViewModel = new()
         {
-            ServerSyncTime = DateTime.UtcNow,
-            Updates = context.Shorts.Where(s => lastSync == null || s.CreatedOn > lastSync).AsNoTracking()
+            ServerSyncTime = serverTime,
+            Updates = await context.Shorts.Where(s => since == null || s.CreatedOn > since).AsNoTracking()
             .Select(s => new ShortsListDto
             {
                 Id = s.Id,
@@ -42,9 +46,9 @@ public class SyncController(ApplicationDbContext context) : ControllerBase
                 Type = s.Type,
                 Size = s.Size,
                 URL = s.URL
-            }).ToList(),
-            Deletes = context.DeletedContents.Where(s => lastSync == null || s.DeletedOn > lastSync)
-            .Select(s => s.DeletedContentId).ToList()
+            }).ToListAsync(),
+            Deletes = await context.DeletedContents.Where(s => since == null || s.DeletedOn > since)
+            .Select(s => s.DeletedContentId).ToListAsync()
         };
 
         return Ok(syncViewModel);

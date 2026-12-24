@@ -1,4 +1,4 @@
-﻿﻿@using P.Pager.Mvc.Core
+﻿@using P.Pager.Mvc.Core
 @using P.Pager
 @model IEnumerable<Loop.Web.Models.UserListDto>
 @{
@@ -20,10 +20,10 @@
         @foreach (var item in Model)
         {
             <tr>
-                <td><a asp-action="Details" asp-route-id="@item.Id">@item.Name</a></td>
+                <td>@item.Name</td>
                 <td>@item.Email</td>
                 <td>
-                    <form asp-action="Delete" class="mb-0">
+                    <form asp-action="Delete" class="mb-0" onsubmit="return confirm('Delete this user?');">
                         <input type="hidden" value="@item.Id" name="Id" id="Id" />
                         <button type="submit" class="btn btn-link btn-sm"><i class="bi bi-trash3 me-1"></i>Delete</button>
                     </form>

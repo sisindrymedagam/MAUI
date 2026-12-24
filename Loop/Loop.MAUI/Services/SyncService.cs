@@ -1,4 +1,4 @@
-﻿using Loop.MAUI.Models;
+using Loop.MAUI.Models;
 
 namespace Loop.MAUI.Services;
 
@@ -19,7 +19,7 @@ public class SyncService
     {
         try
         {
-            string token = await _authService.GetCurrentTokenAsync();
+            string? token = await _authService.GetCurrentTokenAsync();
 
             if (string.IsNullOrEmpty(token))
             {
@@ -45,7 +45,8 @@ public class SyncService
             // Update sync timestamp
             Preferences.Set(Constants.LastSyncUtcName, result.ServerSyncTime);
 
-            return result.Updates;
+            // Return the full merged list (not just the delta)
+            return await _db.GetShortsAsync();
         }
         catch (Exception ex)
         {

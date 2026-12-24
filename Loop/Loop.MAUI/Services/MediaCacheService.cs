@@ -1,95 +1,108 @@
-﻿namespace Loop.MAUI.Services;
+using System.Collections.Concurrent;
+
+namespace Loop.MAUI.Services;
+
 public class MediaCacheService
 {
     private readonly HttpClient _httpClient = new();
+    private readonly ConcurrentDictionary<int, Lazy<Task<string>>> _inflight = new();
 
-    private string GetCachePath(int id, string url)
+    private static string CacheDir
     {
-        string ext = Path.GetExtension(url);
+        get
+        {
+            string dir = Path.Combine(FileSystem.CacheDirectory, "videos");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+    }
+
+    private static string GetCachePath(int id, string url)
+    {
+        string ext = Path.GetExtension(new Uri(url, UriKind.RelativeOrAbsolute).IsAbsoluteUri ? new Uri(url).AbsolutePath : url);
         if (string.IsNullOrWhiteSpace(ext))
             ext = ".mp4";
 
-        return Path.Combine(FileSystem.CacheDirectory, $"{id}{ext}");
+        return Path.Combine(CacheDir, $"{id}{ext}");
     }
 
     /// <summary>
     /// Returns cached file if available, otherwise downloads and caches it.
+    /// Concurrent requests for the same video share a single download.
     /// </summary>
-    public async Task<string> GetOrDownloadAsync(int id, string url)
+    public Task<string> GetOrDownloadAsync(int id, string url)
     {
         string localPath = GetCachePath(id, url);
-
         if (File.Exists(localPath))
-            return localPath;
+            return Task.FromResult(localPath);
 
+        Lazy<Task<string>> lazy = _inflight.GetOrAdd(id, _ => new Lazy<Task<string>>(() => DownloadAsync(id, url, localPath)));
+        return lazy.Value;
+    }
+
+    private async Task<string> DownloadAsync(int id, string url, string localPath)
+    {
+        string tempPath = localPath + ".tmp";
         try
         {
-            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-            response.EnsureSuccessStatusCode();
+            if (File.Exists(localPath))
+                return localPath;
 
-            await using var stream = await response.Content.ReadAsStreamAsync();
-            await using var fileStream = File.Create(localPath);
-            await stream.CopyToAsync(fileStream);
+            using (HttpResponseMessage response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+            {
+                response.EnsureSuccessStatusCode();
+                await using Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                await using FileStream fileStream = File.Create(tempPath);
+                await stream.CopyToAsync(fileStream).ConfigureAwait(false);
+            }
+
+            // Atomic publish: a file at the final path is always complete
+            File.Move(tempPath, localPath, overwrite: true);
+            return localPath;
         }
         catch
         {
-            // If download fails but file was partially created, remove it
-            if (File.Exists(localPath))
-                File.Delete(localPath);
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
             throw;
         }
-
-        return localPath;
+        finally
+        {
+            _inflight.TryRemove(id, out _);
+        }
     }
 
-    /// <summary>
-    /// Clears all cached videos.
-    /// </summary>
+    /// <summary>Clears all cached videos.</summary>
     public void ClearCache()
     {
-        string[] files = Directory.GetFiles(FileSystem.CacheDirectory, "*.mp4");
-        foreach (string f in files)
+        foreach (string f in Directory.GetFiles(CacheDir))
         {
             try { File.Delete(f); } catch { }
         }
     }
-    
-    /// <summary>
-    /// 
-    /// </summary>
-    /// <returns></returns>
+
     public int GetCachedFilesCount()
     {
-        string[] files = Directory.GetFiles(FileSystem.CacheDirectory, "*.mp4");
-        return files.Length;
+        return Directory.GetFiles(CacheDir).Count(f => !f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase));
     }
 
-    ///// <summary>
-    ///// Limit cache size (e.g. keep only last N files or under X MB).
-    ///// </summary>
-    //public void EnforceCacheLimit(int maxFiles = 20, long maxSizeBytes = 500 * 1024 * 1024) // 500MB
-    //{
-    //    var files = new DirectoryInfo(FileSystem.CacheDirectory)
-    //        .GetFiles("*.mp4")
-    //        .OrderByDescending(f => f.LastAccessTimeUtc)
-    //        .ToList();
+    /// <summary>Removes cached files for videos that no longer exist and trims to a size limit (oldest access first).</summary>
+    public void EnforceCacheLimit(IReadOnlyCollection<int> keepIds, long maxSizeBytes = 500L * 1024 * 1024)
+    {
+        List<FileInfo> files = [.. new DirectoryInfo(CacheDir).GetFiles().Where(f => !f.Name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))];
 
-    //    // Delete excess files
-    //    foreach (var f in files.Skip(maxFiles))
-    //    {
-    //        try { f.Delete(); } catch { }
-    //    }
+        foreach (FileInfo f in files.ToList())
+        {
+            if (int.TryParse(Path.GetFileNameWithoutExtension(f.Name), out int id) && !keepIds.Contains(id))
+            {
+                try { f.Delete(); files.Remove(f); } catch { }
+            }
+        }
 
-    //    // Check size
-    //    long totalSize = files.Sum(f => f.Length);
-    //    if (totalSize > maxSizeBytes)
-    //    {
-    //        foreach (var f in files.OrderBy(f => f.LastAccessTimeUtc))
-    //        {
-    //            try { f.Delete(); } catch { }
-    //            totalSize -= f.Length;
-    //            if (totalSize <= maxSizeBytes) break;
-    //        }
-    //    }
-    //}
+        long total = files.Sum(f => f.Length);
+        foreach (FileInfo f in files.OrderBy(f => f.LastAccessTimeUtc))
+        {
+            if (total <= maxSizeBytes) break;
+            try { total -= f.Length; f.Delete(); } catch { }
+        }
+    }
 }

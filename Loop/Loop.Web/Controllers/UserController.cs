@@ -1,11 +1,15 @@
-﻿using Loop.Web.Data;
+using Loop.Web.Data;
 using Loop.Web.Entities;
 using Loop.Web.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using P.Pager;
 
 namespace Loop.Web.Controllers;
 
+[Authorize]
 public class UserController(ApplicationDbContext context) : Controller
 {
     public async Task<IActionResult> Index(int page = 1, int pageSize = 10)
@@ -27,6 +31,7 @@ public class UserController(ApplicationDbContext context) : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(RegisterDto register)
     {
         if (!ModelState.IsValid)
@@ -60,11 +65,16 @@ public class UserController(ApplicationDbContext context) : Controller
     }
 
 
-    // POST: Shorts/Delete/5
+    // POST: User/Delete/5
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
+        if (User.FindFirstValue(ClaimTypes.NameIdentifier) == id.ToString() || await context.Users.CountAsync() <= 1)
+        {
+            return BadRequest("You cannot delete your own account or the last remaining user.");
+        }
+
         User? user = await context.Users.FindAsync(id);
         if (user != null)
         {

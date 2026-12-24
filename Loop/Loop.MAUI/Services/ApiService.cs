@@ -1,4 +1,4 @@
-﻿using Loop.MAUI.Handlers;
+using Loop.MAUI.Handlers;
 using Loop.MAUI.Pages;
 using System.Net.Http.Headers;
 using System.Text;
@@ -8,8 +8,12 @@ namespace Loop.MAUI.Services;
 
 public class ApiService
 {
-    private readonly IServiceProvider serviceProvider;
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
 
+    private readonly IServiceProvider serviceProvider;
     private readonly HttpClient _http;
 
     public ApiService(IServiceProvider serviceProvider)
@@ -17,33 +21,23 @@ public class ApiService
         this.serviceProvider = serviceProvider;
         _http = new HttpClient(new HttpClientHandler
         {
-            AutomaticDecompression = System.Net.DecompressionMethods.All,
-            ServerCertificateCustomValidationCallback = (sender, cert, chain, sslPolicyErrors) => true
+            AutomaticDecompression = System.Net.DecompressionMethods.All
         })
         {
             Timeout = TimeSpan.FromSeconds(30)
         };
     }
 
-    private static JsonSerializerOptions JsonOptions => new()
+    private void HandleUnauthorized()
     {
-        PropertyNameCaseInsensitive = true
-    };
+        // Session expired / token rejected: clear session and route to login
+        SecureStorage.RemoveAll();
+        Preferences.Clear();
 
-    private void HandleUnauthorized(HttpResponseMessage response)
-    {
-        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        MainThread.BeginInvokeOnMainThread(() =>
         {
-            // clear session and route to login
-
-            SecureStorage.RemoveAll();
-            Preferences.Clear();
-
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                NavigationHandler.NavigateTo(new LoginPage(serviceProvider));
-            });
-        }
+            NavigationHandler.NavigateTo(new LoginPage(serviceProvider));
+        });
     }
 
     public async Task<T> PostAsync<T>(string url, object payload)
@@ -51,31 +45,35 @@ public class ApiService
         string json = JsonSerializer.Serialize(payload);
         using StringContent content = new(json, Encoding.UTF8, "application/json");
 
-        HttpResponseMessage response = await _http.PostAsync(url, content);
+        using HttpResponseMessage response = await _http.PostAsync(url, content).ConfigureAwait(false);
+        string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            HandleUnauthorized(response);
-            string body = await response.Content.ReadAsStringAsync();
+            // A 401 here means bad credentials, not an expired session: surface it to the login screen.
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                throw new HttpRequestException(string.IsNullOrWhiteSpace(body) ? "Invalid email or password." : body.Trim('"'));
+
             throw new HttpRequestException($"{(int)response.StatusCode} {response.ReasonPhrase}: {body}");
         }
 
-        string str = await response.Content.ReadAsStringAsync();
-        return JsonSerializer.Deserialize<T>(str, JsonOptions)!;
+        return JsonSerializer.Deserialize<T>(body, JsonOptions)!;
     }
 
     public async Task<T> GetAsync<T>(string url, string token)
     {
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using HttpRequestMessage request = new(HttpMethod.Get, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        HttpResponseMessage response = await _http.GetAsync(url);
+        using HttpResponseMessage response = await _http.SendAsync(request).ConfigureAwait(false);
+        string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            HandleUnauthorized(response);
-            string body = await response.Content.ReadAsStringAsync();
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                HandleUnauthorized();
+
             throw new HttpRequestException($"{(int)response.StatusCode} {response.ReasonPhrase}: {body}");
         }
 
-        string str = await response.Content.ReadAsStringAsync();
-        return JsonSerializer.Deserialize<T>(str, JsonOptions)!;
+        return JsonSerializer.Deserialize<T>(body, JsonOptions)!;
     }
 }

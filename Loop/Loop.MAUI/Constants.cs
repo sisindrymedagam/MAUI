@@ -1,4 +1,4 @@
-﻿namespace Loop.MAUI;
+namespace Loop.MAUI;
 
 public static class Constants
 {
@@ -22,4 +22,5 @@ public static class Constants
     public const string UserEmailName = "UserEmail";
     public const string LastSyncUtcName = "LastSyncUtc";
     public const string CurrentVideoIndexName = "CurrentVideoIndex";
+    public const string CurrentVideoIdName = "CurrentVideoId";
 }

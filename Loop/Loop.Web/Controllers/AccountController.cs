@@ -1,4 +1,4 @@
-﻿using Loop.Web.Data;
+using Loop.Web.Data;
 using Loop.Web.Entities;
 using Loop.Web.Models;
 using Microsoft.AspNetCore.Authentication;
@@ -86,7 +86,7 @@ public class AccountController(ApplicationDbContext context, IConfiguration conf
             issuer: configuration["Jwt:Issuer"],
             audience: configuration["Jwt:Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddYears(1),
+            expires: DateTime.UtcNow.AddDays(30),
             signingCredentials: creds);
 
         return Ok(new

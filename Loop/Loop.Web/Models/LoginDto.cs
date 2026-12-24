@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Loop.Web.Models;
 
@@ -24,6 +24,7 @@ public class RegisterDto
 
     [Required(ErrorMessage = "Password is required.", AllowEmptyStrings = false)]
     [DataType(DataType.Password)]
+    [MinLength(6, ErrorMessage = "Password must be at least 6 characters.")]
     public string Password { get; set; } = string.Empty;
 }
 

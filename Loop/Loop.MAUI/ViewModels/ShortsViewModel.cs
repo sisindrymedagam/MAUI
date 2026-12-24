@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Loop.MAUI.Models;
 using Loop.MAUI.Services;
@@ -32,24 +32,21 @@ public partial class ShortsViewModel : ObservableObject
     {
         try
         {
-            string token = Preferences.Get(Constants.TokenName, string.Empty);
-
             List<ShortsListDto> items = await _syncService.LoadFromDbAsync();
 
-            _ = LoadListAsync(items);
+            await LoadListAsync(items);
 
             // 2. Background sync with API
             _ = Task.Run(async () =>
             {
-                List<ShortsListDto>? apiItems = await _syncService.SyncAsync();
+                // SyncAsync returns the full merged list from the local DB
+                List<ShortsListDto> merged = await _syncService.SyncAsync();
 
-                if (apiItems != null && apiItems.Any())
+                if (merged.Count != Shorts.Count || merged.Select(m => m.Id).Except(Shorts.Select(x => x.Id)).Any())
                 {
-                    MainThread.BeginInvokeOnMainThread(() =>
-                    {
-                        _ = LoadListAsync(apiItems); // refresh UI
-                    });
+                    await MainThread.InvokeOnMainThreadAsync(() => LoadListAsync(merged));
                 }
+                _cacheService.EnforceCacheLimit([.. merged.Select(m => m.Id)]);
             });
         }
         catch (Exception ex)
@@ -60,20 +57,29 @@ public partial class ShortsViewModel : ObservableObject
 
     private async Task LoadListAsync(List<ShortsListDto> items)
     {
+        int? currentId = CurrentVideo?.Id;
         Shorts.Clear();
         foreach (ShortsListDto s in items)
             Shorts.Add(s);
 
         if (Shorts.Count > 0)
         {
-            LoadCurrentVideoPosition();
+            LoadCurrentVideoPosition(currentId);
 
             var nextVideo = _index + 1 < Shorts.Count ? Shorts[_index + 1] : null;
 
             // Pre-cache next
             CacheVideo(nextVideo);
 
-            await UpdatePlayPositionAsync(Shorts[_index]);
+            if (CurrentVideo?.Id != Shorts[_index].Id)
+                await UpdatePlayPositionAsync(Shorts[_index]);
+            else
+                PlayPosition = $"{_index + 1} / {Shorts.Count}";
+        }
+        else
+        {
+            CurrentVideo = null;
+            PlayPosition = string.Empty;
         }
     }
 
@@ -119,8 +125,16 @@ public partial class ShortsViewModel : ObservableObject
 
     private async Task UpdatePlayPositionAsync(ShortsListDto shortVid)
     {
-        shortVid.URL = await _cacheService.GetOrDownloadAsync(shortVid.Id, shortVid.URL);
-        CurrentVideo = Shorts[_index];
+        try
+        {
+            shortVid.LocalPath = await _cacheService.GetOrDownloadAsync(shortVid.Id, shortVid.URL);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Download failed: {ex.Message}");
+            shortVid.LocalPath = shortVid.URL; // fall back to streaming
+        }
+        CurrentVideo = shortVid;
         PlayPosition = $"{_index + 1} / {Shorts.Count}";
         SaveCurrentVideoPosition();
     }
@@ -128,12 +142,14 @@ public partial class ShortsViewModel : ObservableObject
     private void SaveCurrentVideoPosition()
     {
         Preferences.Set(Constants.CurrentVideoIndexName, _index);
+        if (_index >= 0 && _index < Shorts.Count)
+            Preferences.Set(Constants.CurrentVideoIdName, Shorts[_index].Id);
     }
 
-    private void LoadCurrentVideoPosition()
+    private void LoadCurrentVideoPosition(int? preferId)
     {
-        _index = Preferences.Get(Constants.CurrentVideoIndexName, 0);
-        if (_index < 0 || _index >= Shorts.Count)
-            _index = 0;
+        int id = preferId ?? Preferences.Get(Constants.CurrentVideoIdName, -1);
+        int found = id < 0 ? -1 : Shorts.ToList().FindIndex(x => x.Id == id);
+        _index = found >= 0 ? found : 0;
     }
 }

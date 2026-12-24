@@ -1,4 +1,4 @@
-﻿using SQLite;
+using SQLite;
 using System.ComponentModel.DataAnnotations;
 
 namespace Loop.MAUI.Models;
@@ -35,6 +35,10 @@ public class ShortsListDto
     public string URL { get; set; } = default!;
 
     public string? SizeInMB { get; set; }
+
+    /// <summary>Local cached file path used for playback (not persisted).</summary>
+    [Ignore]
+    public string? LocalPath { get; set; }
 }
 
 public class SyncDetail

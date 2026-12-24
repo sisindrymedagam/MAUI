@@ -1,4 +1,4 @@
-﻿using Loop.MAUI.Pages;
+using Loop.MAUI.Pages;
 using Loop.MAUI.Services;
 
 namespace Loop.MAUI;
@@ -27,16 +27,12 @@ public partial class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        // Start with a default page without blocking the UI thread
-        Window window = new(new NavigationPage(new LoginPage(serviceProvider)));
+        // Run off the UI thread so blocking on the result can never deadlock
+        AuthService? authService = serviceProvider.GetService<AuthService>();
+        bool loggedIn = authService != null && Task.Run(authService.IsLoggedInAsync).GetAwaiter().GetResult();
 
-        // Check authentication status asynchronously and swap the root page if needed
-        var authService = serviceProvider.GetService<AuthService>();
-
-        if (authService != null && authService.IsLoggedInAsync().Result)
-        {
-            window = new Window(new NavigationPage(new MainPage(serviceProvider)));
-        }
+        Page root = loggedIn ? new MainPage(serviceProvider) : new LoginPage(serviceProvider);
+        Window window = new(new NavigationPage(root));
         window.Destroying += (s, e) => App.StopVideoIfPlaying();
         window.Deactivated += (s, e) => App.StopVideoIfPlaying();
         return window;
@@ -44,7 +40,7 @@ public partial class App : Application
 
     private static void StopVideoIfPlaying()
     {
-        if (Current.MainPage is NavigationPage navigationPage)
+        if (Current?.Windows.FirstOrDefault()?.Page is NavigationPage navigationPage)
         {
             MainPage? shortsPage = navigationPage.CurrentPage as MainPage;
             shortsPage?.StopVideo();

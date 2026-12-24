@@ -12,7 +12,8 @@ namespace Loop.Web.Controllers;
 public class ShortsController : Controller
 {
     private readonly string FileUploadPath;
-    private readonly string BaseUrl;
+    private readonly string? ConfiguredBaseUrl;
+    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase) { ".mp4", ".mov", ".webm", ".mkv", ".avi" };
     private readonly ApplicationDbContext _context;
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _env;
@@ -24,8 +25,12 @@ public class ShortsController : Controller
         _env = env;
         _configuration = configuration;
         FileUploadPath = _configuration["FileUpload:FolderPath"] ?? "uploads";
-        BaseUrl = _configuration["FileUpload:ServerBaseUrl"];
+        ConfiguredBaseUrl = _configuration["FileUpload:ServerBaseUrl"];
     }
+
+    private string BaseUrl => (string.IsNullOrWhiteSpace(ConfiguredBaseUrl)
+        ? $"{Request.Scheme}://{Request.Host}"
+        : ConfiguredBaseUrl).TrimEnd('/');
 
     // GET: Shorts
     public async Task<IActionResult> Index(int page = 1, int pageSize = 10)
@@ -45,7 +50,7 @@ public class ShortsController : Controller
     public async Task<IActionResult> Details(int? id)
     {
         if (id == null) return NotFound();
-        ShortDetailsDto? shortDetails = await _context.Shorts.Select(s => new ShortDetailsDto
+        ShortDetailsDto? shortDetails = await _context.Shorts.AsNoTracking().Where(s => s.Id == id).Select(s => new ShortDetailsDto
         {
             Id = s.Id,
             Name = s.Name,
@@ -54,7 +59,7 @@ public class ShortsController : Controller
             URL = s.URL,
             CreatedBy = s.CreatedBy,
             CreatedOn = s.CreatedOn,
-        }).FirstOrDefaultAsync(s => s.Id == id);
+        }).FirstOrDefaultAsync();
 
         return shortDetails == null ? NotFound() : View(shortDetails);
     }
@@ -81,7 +86,7 @@ public class ShortsController : Controller
         {
             ModelState.AddModelError("Files", $"You can upload a maximum of {maxFiles} files at once.");
         }
-        else if (model.Files.Any(f => !f.ContentType.StartsWith("video/")))
+        else if (model.Files.Any(f => !f.ContentType.StartsWith("video/") || !AllowedExtensions.Contains(Path.GetExtension(f.FileName))))
         {
             ModelState.AddModelError("Files", "Only video files are allowed.");
         }
@@ -92,20 +97,25 @@ public class ShortsController : Controller
 
         if (ModelState.IsValid)
         {
+            List<(IFormFile File, string Url)> uploaded = [];
             foreach (IFormFile file in model.Files)
             {
-                var path = await UploadFileAsync(file);
+                uploaded.Add((file, await UploadFileAsync(file)));
+            }
 
-                Short shorts = new()
+            // Single timestamp taken after all uploads, right before saving, so sync never misses rows
+            DateTime now = DateTime.UtcNow;
+            foreach ((IFormFile file, string url) in uploaded)
+            {
+                _context.Add(new Short
                 {
                     Name = Path.GetFileNameWithoutExtension(file.FileName),
-                    URL = path,
+                    URL = url,
                     Size = file.Length,
                     Type = file.ContentType,
-                    CreatedOn = DateTime.UtcNow,
+                    CreatedOn = now,
                     CreatedBy = User.Identity?.Name
-                };
-                _context.Add(shorts);
+                });
             }
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
@@ -121,10 +131,12 @@ public class ShortsController : Controller
         Short? shorts = await _context.Shorts.FindAsync(id);
         if (shorts != null)
         {
-            var pathOnly = shorts.URL.Replace(BaseUrl, "").TrimStart('/');
-            var fullPath = Path.Combine(_env.WebRootPath, pathOnly);
+            string pathOnly = Uri.TryCreate(shorts.URL, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : shorts.URL;
+            string uploadsRoot = Path.GetFullPath(Path.Combine(_env.WebRootPath, FileUploadPath)) + Path.DirectorySeparatorChar;
+            string fullPath = Path.GetFullPath(Path.Combine(_env.WebRootPath, Uri.UnescapeDataString(pathOnly).TrimStart('/')));
 
-            if (System.IO.File.Exists(fullPath))
+            // Only delete files inside the uploads folder
+            if (fullPath.StartsWith(uploadsRoot, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(fullPath))
             {
                 System.IO.File.Delete(fullPath);
             }
@@ -133,6 +145,7 @@ public class ShortsController : Controller
 
             await _context.DeletedContents.AddAsync(new DeletedContent
             {
+                Type = Enums.ContentTypeEnum.Short,
                 DeletedContentId = shorts.Id,
                 DeletedOn = DateTime.UtcNow,
                 DeletedBy = User.Identity?.Name

@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Loop.MAUI.Handlers;
 using Loop.MAUI.Models;
@@ -17,7 +17,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ISecureStorageService secureStorageService;
     private readonly IServiceProvider serviceProvider;
 
-    [ObservableProperty] private string userEmail;
+    [ObservableProperty] private string? userEmail;
 
     public ObservableCollection<SyncDetail> SyncDetails { get; set; }
 
@@ -63,18 +63,24 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        string token = await secureStorageService.GetAsync(Constants.TokenName).ConfigureAwait(false);
         await _syncService.SyncAsync(true);
         _cacheService.ClearCache();
         Preferences.Set(Constants.CurrentVideoIndexName, 0);
-        await Application.Current.MainPage.DisplayAlert("Sync", "Sync completed successfully.", "OK");
-        Application.Current.Quit();
+        Preferences.Remove(Constants.CurrentVideoIdName);
+        await LoadInfo();
+
+        Page? page = Application.Current?.Windows.FirstOrDefault()?.Page;
+        if (page != null)
+            await page.DisplayAlertAsync("Sync", "Sync completed. Go back to reload your videos.", "OK");
+        NavigationHandler.NavigateTo(new MainPage(serviceProvider));
     }
 
     [RelayCommand]
     private async Task LogoutAsync()
     {
-        bool confirm = await Application.Current.MainPage.DisplayAlert(
+        Page? page = Application.Current?.Windows.FirstOrDefault()?.Page;
+        if (page == null) return;
+        bool confirm = await page.DisplayAlertAsync(
         "Logout",
         "This will clear all cached videos and log you out. Continue?",
         "Yes", "No");

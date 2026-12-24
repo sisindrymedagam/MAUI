@@ -1,4 +1,4 @@
-﻿using Loop.MAUI.Models;
+using Loop.MAUI.Models;
 
 namespace Loop.MAUI.Services;
 
@@ -8,9 +8,11 @@ public class AuthService
     private readonly ShortsDatabase _db;
     private readonly ISecureStorageService _secureStorage;
     private readonly IValidationService _validationService;
+    private readonly MediaCacheService _cache;
 
-    public AuthService(ApiService api, ShortsDatabase db, ISecureStorageService secureStorage, IValidationService validationService)
+    public AuthService(ApiService api, ShortsDatabase db, ISecureStorageService secureStorage, IValidationService validationService, MediaCacheService cache)
     {
+        _cache = cache;
         _api = api;
         _db = db;
         _secureStorage = secureStorage;
@@ -69,7 +71,7 @@ public class AuthService
 
             return response;
         }
-        catch (Exception ex)
+        catch
         {
             // Clear any partial data on error
             await _secureStorage.RemoveAsync(Constants.TokenName).ConfigureAwait(false);
@@ -86,6 +88,7 @@ public class AuthService
             SecureStorage.RemoveAll();
             // Clear database
             await _db.DeleteAllShortsAsync().ConfigureAwait(false);
+            _cache.ClearCache();
             Preferences.Clear();
         }
         catch (Exception ex)

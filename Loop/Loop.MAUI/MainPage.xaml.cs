@@ -107,8 +107,8 @@ public partial class MainPage : ContentPage
         double outY = next ? -height : height;
         double inStartY = next ? height : -height;
 
-        var fadeOutTask = VideoContainer.FadeTo(0, 150, Easing.CubicIn);
-        var slideOutTask = VideoContainer.TranslateTo(0, outY, 200, Easing.CubicIn);
+        var fadeOutTask = VideoContainer.FadeToAsync(0, 150, Easing.CubicIn);
+        var slideOutTask = VideoContainer.TranslateToAsync(0, outY, 200, Easing.CubicIn);
         await Task.WhenAll(fadeOutTask, slideOutTask);
 
         await ExecuteSwitchAsync(next);
@@ -116,8 +116,8 @@ public partial class MainPage : ContentPage
         VideoContainer.TranslationY = inStartY;
         VideoContainer.Opacity = 0;
 
-        var fadeInTask = VideoContainer.FadeTo(1, 180, Easing.CubicOut);
-        var slideInTask = VideoContainer.TranslateTo(0, 0, 220, Easing.CubicOut);
+        var fadeInTask = VideoContainer.FadeToAsync(1, 180, Easing.CubicOut);
+        var slideInTask = VideoContainer.TranslateToAsync(0, 0, 220, Easing.CubicOut);
         await Task.WhenAll(fadeInTask, slideInTask);
 
         // slight cooldown to avoid rapid re-entry and let layout settle
@@ -156,8 +156,8 @@ public partial class MainPage : ContentPage
             UpdateProgressFromPlayer();
 
             // Fade animation for overlay
-            PlayOverlay.FadeTo(1, 250, Easing.CubicIn);
-            PauseOverlay.FadeTo(0.35, 250, Easing.CubicIn);
+            PlayOverlay.FadeToAsync(1, 250, Easing.CubicIn);
+            PauseOverlay.FadeToAsync(0.35, 250, Easing.CubicIn);
             _isPaused = true;
             Grid.SetRowSpan(VideoInfoBoxViewContainer, 2);
             VideoTitleLabel.LineBreakMode = LineBreakMode.WordWrap;
@@ -172,7 +172,7 @@ public partial class MainPage : ContentPage
             Player.Play();
             PlayOverlay.IsVisible = false;
             PlayOverlay.Opacity = 0;
-            PauseOverlay.FadeTo(0, 200, Easing.CubicOut);
+            PauseOverlay.FadeToAsync(0, 200, Easing.CubicOut);
             PauseOverlay.IsVisible = false;
             ProgressContainer.IsVisible = false;
             _isPaused = false;

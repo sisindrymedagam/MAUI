@@ -1,4 +1,3 @@
-using Azure.Storage.Blobs;
 using Loop.Web.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -38,9 +37,25 @@ builder.Services.AddAuthentication("Cookies")
             ValidateAudience = true,
             ValidAudience = builder.Configuration["Jwt:Audience"] ?? throw new InvalidOperationException("Jwt:Audience not found."),
         };
+        // Revoke tokens of deleted users
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async ctx =>
+            {
+                string? idStr = ctx.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                ApplicationDbContext db = ctx.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
+                if (!int.TryParse(idStr, out int id) || !await db.Users.AnyAsync(u => u.Id == id))
+                {
+                    ctx.Fail("User no longer exists.");
+                }
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
+
+// Allow larger multi-file video uploads (5 files x 5 MB + overhead)
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = 40 * 1024 * 1024);
 
 WebApplication app = builder.Build();
 
