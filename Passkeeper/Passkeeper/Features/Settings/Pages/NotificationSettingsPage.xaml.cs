@@ -50,7 +50,7 @@ public partial class NotificationSettingsPage : ContentPage
 
     private void OnNotificationTimeChanged(object sender, TimeChangedEventArgs e)
     {
-        Preferences.Set("notification_time", e.NewTime.ToString(@"hh\:mm"));
+        Preferences.Set("notification_time", (e.NewTime ?? TimeSpan.Zero).ToString(@"hh\:mm"));
         if (NotificationSwitch.IsToggled)
             ScheduleDailyNotification();
     }
@@ -59,7 +59,7 @@ public partial class NotificationSettingsPage : ContentPage
     {
         if (NotificationTimePicker != null)
         {
-            Preferences.Set("notification_time", NotificationTimePicker.Time.ToString(@"hh\:mm"));
+            Preferences.Set("notification_time", (NotificationTimePicker.Time ?? TimeSpan.Zero).ToString(@"hh\:mm"));
             if (NotificationSwitch.IsToggled && DailyReminderSwitch.IsToggled)
                 ScheduleDailyNotification();
         }
