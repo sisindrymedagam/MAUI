@@ -1,5 +1,6 @@
 ﻿using MetroLog.MicrosoftExtensions;
 using MetroLog.Operators;
+using Passkeeper.Data;
 using Passkeeper.Features.MFACodes.Services;
 using Passkeeper.Features.Password.Services;
 using Plugin.Maui.Biometric;
@@ -26,6 +27,7 @@ public static class MauiProgram
             });
 
         builder.Services.AddSingleton<IBiometric>(BiometricAuthenticationService.Default);
+        builder.Services.AddSingleton<VaultDatabase>();
         builder.Services.AddSingleton<PasswordStorageService>();
         builder.Services.AddSingleton<MFAService>();
 

@@ -1,21 +1,18 @@
-namespace Passkeeper.Features.Password.Services;
+﻿namespace Passkeeper.Features.Password.Services;
 
 public class PasswordStorageService
 {
-    private readonly SQLiteAsyncConnection _database;
-    private bool _isInitialized = false;
+    private readonly VaultDatabase _vault;
+    private SQLiteAsyncConnection _database = null!;
 
-    public PasswordStorageService()
+    public PasswordStorageService(VaultDatabase vault)
     {
-        _database = new SQLiteAsyncConnection(Constants.DatabasePath, Constants.Flags);
+        _vault = vault;
     }
 
     private async Task InitializeAsync()
     {
-        if (_isInitialized)
-            return;
-        await _database.CreateTableAsync<Models.PasswordDto>();
-        _isInitialized = true;
+        _database = await _vault.GetConnectionAsync();
     }
 
     public async Task<List<Models.PasswordDto>> GetListAsync()

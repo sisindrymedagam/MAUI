@@ -1,22 +1,19 @@
-
+﻿
 namespace Passkeeper.Features.MFACodes.Services;
 
 public class MFAService
 {
-    private readonly SQLiteAsyncConnection _database;
-    private bool _isInitialized = false;
+    private readonly VaultDatabase _vault;
+    private SQLiteAsyncConnection _database = null!;
 
-    public MFAService()
+    public MFAService(VaultDatabase vault)
     {
-        _database = new SQLiteAsyncConnection(Constants.DatabasePath, Constants.Flags);
+        _vault = vault;
     }
 
     private async Task InitializeAsync()
     {
-        if (_isInitialized)
-            return;
-        await _database.CreateTableAsync<MFACodeDto>();
-        _isInitialized = true;
+        _database = await _vault.GetConnectionAsync();
     }
 
     public async Task<List<MFACodeDto>> GetListAsync()
