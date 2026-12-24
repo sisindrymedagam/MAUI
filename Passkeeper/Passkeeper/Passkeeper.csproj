@@ -20,6 +20,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
+    <!-- The trimmer needs the Microsoft.NETCore.App.Runtime.Mono.win-x64 host pack, which is not on NuGet for 10.0.16.
+         Trimming is also risky for reflection users (sqlite-net, System.Text.Json) until tested on a device. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
+
     <!-- Display name -->
     <ApplicationTitle>Passkeeper</ApplicationTitle>
 

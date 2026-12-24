@@ -172,9 +172,9 @@ public partial class MFACodesListPage : ContentPage
         await LoadAsync();
     }
 
-    private async void OnDeleteMFACode(object sender, object e)
+    private async void OnDeleteMFACode(object sender, EventArgs e)
     {
-        if (e is MFACodeDto mfaCode)
+        if (sender is SwipeItem { CommandParameter: MFACodeDto mfaCode })
         {
             bool confirm = await DisplayAlert("Delete Code",
                 $"Are you sure you want to delete '{mfaCode.DisplayName}'? You may lose access to the account if you have no other way to sign in.",
@@ -188,9 +188,9 @@ public partial class MFACodesListPage : ContentPage
         }
     }
 
-    private void OnEditMFACode(object sender, object e)
+    private void OnEditMFACode(object sender, EventArgs e)
     {
-        if (e is MFACodeDto mfaCode)
+        if (sender is SwipeItem { CommandParameter: MFACodeDto mfaCode })
         {
             _editing = mfaCode;
             NameEntry.Text = mfaCode.AccountName;

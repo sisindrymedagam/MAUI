@@ -57,6 +57,28 @@ public partial class PasswordListPage : ContentPage
         await Navigation.PushAsync(new SavePasswordPage(_passwordService));
     }
 
+    private async void OnEditPassword(object sender, EventArgs e)
+    {
+        if (sender is SwipeItem { CommandParameter: Models.PasswordDto item })
+        {
+            await Navigation.PushAsync(new SavePasswordPage(_passwordService, item));
+        }
+    }
+
+    private async void OnDeletePassword(object sender, EventArgs e)
+    {
+        if (sender is SwipeItem { CommandParameter: Models.PasswordDto item })
+        {
+            bool confirm = await DisplayAlert("Delete Password",
+                $"Delete the saved login for '{item.Username}' on {item.Url}?", "Delete", "Cancel");
+            if (confirm)
+            {
+                await _passwordService.DeleteAsync(item);
+                PasswordItems.Remove(item);
+            }
+        }
+    }
+
     private void OnGenerateTapped(object sender, EventArgs e)
     {
         FloatingPanel.Hide(0);
