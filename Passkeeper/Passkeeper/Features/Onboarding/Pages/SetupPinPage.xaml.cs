@@ -1,3 +1,5 @@
+﻿using Passkeeper.Security;
+
 namespace Passkeeper.Features.Onboarding.Pages;
 
 public partial class SetupPinPage : ContentPage
@@ -15,6 +17,13 @@ public partial class SetupPinPage : ContentPage
     {
         if (!_isConfirming)
         {
+            if (PinPolicy.IsTooWeak(pin))
+            {
+                await DisplayAlert("Weak PIN", "Choose a PIN that is not a repeated or sequential pattern.", "OK");
+                PinKeyboard.ClearPin();
+                return;
+            }
+
             // First time entering PIN
             _firstPin = pin;
             _isConfirming = true;
@@ -30,14 +39,12 @@ public partial class SetupPinPage : ContentPage
             if (pin == _firstPin)
             {
                 // PINs match, save and proceed
-                await SecureStorage.SetAsync("app_pin", pin);
+                await PinService.SetPinAsync(pin);
+                await SecureStorage.SetAsync("intro_done", "1");
                 await DisplayAlert("Success", "PIN created successfully!", "OK");
 
                 // Navigate to main app
-                if (Application.Current?.Windows.Count > 0)
-                {
-                    Application.Current.Windows[0].Page = new AppShell();
-                }
+                App.ShowMain();
             }
             else
             {
@@ -46,7 +53,7 @@ public partial class SetupPinPage : ContentPage
                 _firstPin = "";
                 _isConfirming = false;
                 SetupTitle.Text = "Create Your PIN";
-                SetupSubtitle.Text = "Enter a 4-digit PIN to secure your passwords";
+                SetupSubtitle.Text = "Enter a 6-digit PIN to secure your passwords";
                 PinKeyboard.ClearPin();
 
                 // Add haptic feedback for wrong PIN
@@ -72,10 +79,7 @@ public partial class SetupPinPage : ContentPage
         {
             await SecureStorage.SetAsync("intro_done", "1");
             // Navigate to main app without PIN
-            if (Application.Current?.Windows.Count > 0)
-            {
-                Application.Current.Windows[0].Page = new AppShell();
-            }
+            App.ShowMain();
         }
     }
 }

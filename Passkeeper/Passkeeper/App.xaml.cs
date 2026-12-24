@@ -1,7 +1,15 @@
-﻿namespace Passkeeper
+using Passkeeper.Features.Onboarding.Pages;
+using Passkeeper.Security;
+
+namespace Passkeeper
 {
     public partial class App : Application
     {
+        private static readonly int[] AutoLockMinutes = [0, 1, 5, 15, 30, 60];
+
+        private AppShell? _shell;
+        private DateTime? _stoppedAtUtc;
+
         public App()
         {
             int themeIndex = Preferences.Get("theme_index", 0);
@@ -21,49 +29,42 @@
 
         protected override Window CreateWindow(IActivationState? activationState)
         {
-            //string? pin = SecureStorage.GetAsync("app_pin").Result;
-            //string? intro = SecureStorage.GetAsync("intro_done").Result;
-            //if (intro is not "1")
-            //{
-            //    if (string.IsNullOrEmpty(pin))
-            //    {
-            //        // Show PIN setup page for first-time users
-            //        return new Window(new SetupPinPage());
-            //    }
-            //    else
-            //    {
-            //        // Show PIN lock page for returning users
-            //        return new Window(new PinLockPage());
-            //    }
-            //}
+            bool hasPin = Task.Run(PinService.HasPinAsync).GetAwaiter().GetResult();
+            bool introDone = Task.Run(() => SecureStorage.GetAsync("intro_done")).GetAwaiter().GetResult() == "1";
 
-            return new Window(new AppShell());
+            Page first = hasPin ? new PinLockPage()
+                : introDone ? GetShell()
+                : new SetupPinPage();
+
+            Window window = new(first);
+            window.Stopped += (_, _) => _stoppedAtUtc = DateTime.UtcNow;
+            window.Resumed += async (_, _) => await LockIfNeededAsync(window);
+            return window;
         }
 
-        //protected override void OnResume()
-        //{
-        //    string? pin = SecureStorage.GetAsync("app_pin").Result;
+        /// <summary>Shows the main UI after a successful unlock or PIN setup. The shell is reused so navigation state survives a re-lock.</summary>
+        public static void ShowMain()
+        {
+            if (Current is App app && app.Windows.Count > 0)
+            {
+                app.Windows[0].Page = app.GetShell();
+            }
+        }
 
-        //    string? intro = SecureStorage.GetAsync("intro_done").Result;
-        //    if (intro is not "1")
-        //    {
-        //        if (!string.IsNullOrEmpty(pin))
-        //        {
-        //            // Show PIN lock page for returning users
-        //            if (Current?.Windows.Count > 0)
-        //            {
-        //                Current.Windows[0].Page = new PinLockPage();
-        //            }
-        //        }
-        //        else
-        //        {
-        //            Current.Windows[0].Page = new AppShell();
-        //        }
-        //    }
-        //    else
-        //    {
-        //        Current.Windows[0].Page = new AppShell();
-        //    }
-        //}
+        private AppShell GetShell() => _shell ??= new AppShell();
+
+        private async Task LockIfNeededAsync(Window window)
+        {
+            DateTime? stoppedAt = _stoppedAtUtc;
+            _stoppedAtUtc = null;
+            if (stoppedAt is null || window.Page is PinLockPage || !await PinService.HasPinAsync())
+                return;
+
+            int index = Math.Clamp(Preferences.Get("auto_lock_index", 0), 0, AutoLockMinutes.Length - 1);
+            if (DateTime.UtcNow - stoppedAt.Value >= TimeSpan.FromMinutes(AutoLockMinutes[index]))
+            {
+                window.Page = new PinLockPage();
+            }
+        }
     }
 }

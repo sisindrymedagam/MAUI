@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Passkeeper.Components.CustomPinKeyboard">
@@ -10,14 +10,14 @@
         
         <!-- PIN Display -->
         <Grid Grid.Row="0" Grid.ColumnSpan="3" 
-              ColumnDefinitions="*,*,*,*" 
+              ColumnDefinitions="*,*,*,*,*,*" 
               Margin="0,0,0,30">
             <Frame Grid.Column="0" 
                    BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
                    BorderColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}"
                    CornerRadius="12" 
-                   Padding="15"
-                   Margin="5">
+                   Padding="8"
+                   Margin="3">
                 <Label x:Name="PinDot1" 
                        Text="●" 
                        FontSize="24" 
@@ -29,8 +29,8 @@
                    BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
                    BorderColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}"
                    CornerRadius="12" 
-                   Padding="15"
-                   Margin="5">
+                   Padding="8"
+                   Margin="3">
                 <Label x:Name="PinDot2" 
                        Text="●" 
                        FontSize="24" 
@@ -42,8 +42,8 @@
                    BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
                    BorderColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}"
                    CornerRadius="12" 
-                   Padding="15"
-                   Margin="5">
+                   Padding="8"
+                   Margin="3">
                 <Label x:Name="PinDot3" 
                        Text="●" 
                        FontSize="24" 
@@ -55,9 +55,35 @@
                    BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
                    BorderColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}"
                    CornerRadius="12" 
-                   Padding="15"
-                   Margin="5">
+                   Padding="8"
+                   Margin="3">
                 <Label x:Name="PinDot4" 
+                       Text="●" 
+                       FontSize="24" 
+                       HorizontalOptions="Center"
+                       TextColor="{AppThemeBinding Light={StaticResource Gray400}, Dark={StaticResource Gray500}}"
+                       IsVisible="False" />
+            </Frame>
+            <Frame Grid.Column="4" 
+                   BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
+                   BorderColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}"
+                   CornerRadius="12" 
+                   Padding="8"
+                   Margin="3">
+                <Label x:Name="PinDot5" 
+                       Text="●" 
+                       FontSize="24" 
+                       HorizontalOptions="Center"
+                       TextColor="{AppThemeBinding Light={StaticResource Gray400}, Dark={StaticResource Gray500}}"
+                       IsVisible="False" />
+            </Frame>
+            <Frame Grid.Column="5" 
+                   BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray900}}"
+                   BorderColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray600}}"
+                   CornerRadius="12" 
+                   Padding="8"
+                   Margin="3">
+                <Label x:Name="PinDot6" 
                        Text="●" 
                        FontSize="24" 
                        HorizontalOptions="Center"

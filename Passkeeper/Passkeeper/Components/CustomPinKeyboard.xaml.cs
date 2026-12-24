@@ -1,4 +1,4 @@
-namespace Passkeeper.Components;
+﻿namespace Passkeeper.Components;
 
 public partial class CustomPinKeyboard : ContentView
 {
@@ -11,12 +11,12 @@ public partial class CustomPinKeyboard : ContentView
     public CustomPinKeyboard()
     {
         InitializeComponent();
-        _pinDots = new[] { PinDot1, PinDot2, PinDot3, PinDot4 };
+        _pinDots = new[] { PinDot1, PinDot2, PinDot3, PinDot4, PinDot5, PinDot6 };
     }
 
     private void OnNumberClicked(object sender, EventArgs e)
     {
-        if (sender is Button button && _currentPin.Length < 4)
+        if (sender is Button button && _currentPin.Length < Security.PinPolicy.PinLength)
         {
             _currentPin += button.Text;
             UpdatePinDisplay();
@@ -41,7 +41,7 @@ public partial class CustomPinKeyboard : ContentView
 
     private void OnSubmitClicked(object sender, EventArgs e)
     {
-        if (_currentPin.Length == 4)
+        if (_currentPin.Length == Security.PinPolicy.PinLength)
         {
             PinSubmitted?.Invoke(this, _currentPin);
         }

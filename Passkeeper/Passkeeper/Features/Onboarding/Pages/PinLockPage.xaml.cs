@@ -1,4 +1,5 @@
-﻿using Plugin.Maui.Biometric;
+﻿using Passkeeper.Security;
+using Plugin.Maui.Biometric;
 
 namespace Passkeeper.Features.Onboarding.Pages;
 
@@ -37,48 +38,43 @@ public partial class PinLockPage : ContentPage
 
     private async void OnPinSubmitted(object? sender, string pin)
     {
-        // Skipping the biometric fr pin submit
-        string? storedPin = await SecureStorage.GetAsync("app_pin");
-
-        if (string.IsNullOrWhiteSpace(storedPin))
+        PinResult result = await PinService.VerifyAsync(pin);
+        if (result == PinResult.Success)
         {
+            ErrorLabel.IsVisible = false;
             SetShellPage();
             return;
         }
 
-        //Todo: UseBCrypt to verify pin
-        if (pin == storedPin)
+        PinKeyboard.ClearPin();
+        if (result == PinResult.LockedOut)
         {
-            ErrorLabel.IsVisible = false;
-            SetShellPage();
+            TimeSpan left = await PinService.RemainingLockoutAsync();
+            ErrorLabel.Text = $"Too many attempts. Try again in {FormatWait(left)}.";
         }
         else
         {
-            ErrorLabel.IsVisible = true;
-            PinKeyboard.ClearPin();
+            ErrorLabel.Text = "Incorrect PIN. Please try again.";
+        }
+        ErrorLabel.IsVisible = true;
 
-            // Add haptic feedback for wrong PIN
-            try
-            {
-                HapticFeedback.Default.Perform(HapticFeedbackType.LongPress);
-            }
-            catch
-            {
-                // Haptic feedback not available on all devices
-            }
+        try
+        {
+            HapticFeedback.Default.Perform(HapticFeedbackType.LongPress);
+        }
+        catch
+        {
+            // Haptic feedback not available on all devices
         }
     }
+
+    private static string FormatWait(TimeSpan span) =>
+        span.TotalMinutes >= 1 ? $"{Math.Ceiling(span.TotalMinutes)} min" : $"{Math.Ceiling(span.TotalSeconds)} s";
 
     private void OnPinCleared(object? sender, EventArgs e)
     {
         ErrorLabel.IsVisible = false;
     }
 
-    private static void SetShellPage()
-    {
-        if (Application.Current?.Windows.Count > 0)
-        {
-            Application.Current.Windows[0].Page = new AppShell();
-        }
-    }
+    private static void SetShellPage() => App.ShowMain();
 }
