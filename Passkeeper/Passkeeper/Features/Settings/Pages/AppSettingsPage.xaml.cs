@@ -162,6 +162,43 @@ public partial class AppSettingsPage : ContentPage
         }
     }
 
+    private async void OnImportCsvClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            if (!await ConfirmPinAsync("Enter your PIN to import passwords:"))
+                return;
+
+            FileResult? picked = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Select a Chrome or Bitwarden CSV export" });
+            if (picked is null)
+                return;
+
+            string csv;
+            await using (Stream stream = await picked.OpenReadAsync())
+            {
+                if (stream.CanSeek && stream.Length > 20 * 1024 * 1024)
+                {
+                    await DisplayAlert("Error", "That file is too large to be a password export.", "OK");
+                    return;
+                }
+                using StreamReader reader = new(stream);
+                csv = await reader.ReadToEndAsync();
+            }
+
+            RestoreResult r = await GetBackupService().ImportCsvAsync(csv);
+            await DisplayAlert("Import complete",
+                $"Passwords added: {r.PasswordsAdded} (skipped {r.PasswordsSkipped} duplicates)\n2FA codes added: {r.CodesAdded} (skipped {r.CodesSkipped} duplicates)\n\nThe CSV file is NOT encrypted. Delete it now.", "OK");
+        }
+        catch (BackupException ex)
+        {
+            await DisplayAlert("Import failed", ex.Message, "OK");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Error", $"Failed to import: {ex.Message}", "OK");
+        }
+    }
+
     private async void OnClearDataClicked(object sender, EventArgs e)
     {
         bool confirm = await DisplayAlert("Clear All Data",

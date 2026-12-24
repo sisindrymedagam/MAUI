@@ -129,6 +129,13 @@
                                 Padding="20,12"
                                 Clicked="OnRestoreBackupClicked" />
                         
+                        <Button Text="Import Passwords (CSV)" 
+                                BackgroundColor="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                                TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"
+                                CornerRadius="12"
+                                Padding="20,12"
+                                Clicked="OnImportCsvClicked" />
+                        
                         <Button Text="Clear All Data" 
                                 BackgroundColor="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
                                 TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"

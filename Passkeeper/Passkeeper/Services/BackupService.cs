@@ -1,4 +1,4 @@
-using CommunityToolkit.Maui.Storage;
+﻿using CommunityToolkit.Maui.Storage;
 using Passkeeper.Features.MFACodes.Services;
 using Passkeeper.Features.Password.Services;
 using Passkeeper.Security;
@@ -30,8 +30,18 @@ public sealed class BackupService(PasswordStorageService passwords, MFAService c
 
     public async Task<RestoreResult> RestoreAsync(byte[] file, string backupPassword)
     {
-        BackupData data = BackupCrypto.Decrypt(file, backupPassword);
+        return await MergeAsync(BackupCrypto.Decrypt(file, backupPassword));
+    }
 
+    /// <summary>Imports a Chrome/Bitwarden CSV export. The CSV is plaintext: the caller should warn the user to delete it afterwards.</summary>
+    public async Task<RestoreResult> ImportCsvAsync(string csv)
+    {
+        CsvImportResult parsed = CsvImporter.Parse(csv);
+        return await MergeAsync(new BackupData(1, DateTime.UtcNow, parsed.Passwords, parsed.Codes));
+    }
+
+    private async Task<RestoreResult> MergeAsync(BackupData data)
+    {
         List<PasswordDto> existingPw = await passwords.GetListAsync();
         HashSet<string> pwKeys = existingPw.Select(p => PasswordKey(p.Url, p.Username)).ToHashSet();
         int pwAdded = 0, pwSkipped = 0;

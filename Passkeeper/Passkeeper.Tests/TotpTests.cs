@@ -180,3 +180,36 @@ public class PasswordGeneratorTests
     public void OutputsDiffer() =>
         Assert.NotEqual(PasswordGenerator.Generate(24, true, true, true, true), PasswordGenerator.Generate(24, true, true, true, true));
 }
+
+public class CsvImporterTests
+{
+    [Fact]
+    public void ParsesChromeExport()
+    {
+        string csv = "name,url,username,password,note\r\nExample,https://example.com/login,me@x.com,\"p,\"\"w\"\"d\",\"line1\nline2\"\r\nNoPass,https://b.com,u,,\r\n";
+        CsvImportResult r = CsvImporter.Parse(csv);
+        Assert.Single(r.Passwords);
+        Assert.Equal("p,\"w\"d", r.Passwords[0].Password);
+        Assert.Equal("line1\nline2", r.Passwords[0].Note);
+        Assert.Equal("https://example.com/login", r.Passwords[0].Url);
+        Assert.Equal(1, r.RowsSkipped);
+    }
+
+    [Fact]
+    public void ParsesBitwardenWithTotp()
+    {
+        string csv = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n" +
+                     ",,login,GitHub,,,0,https://github.com,octo,hunter2,otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP&issuer=GitHub\n" +
+                     ",,login,Bare,,,0,https://bare.example,bob,pw,jbsw y3dp ehpk 3pxp\n" +
+                     ",,login,TotpOnly,,,0,,alice,,JBSWY3DPEHPK3PXP\n";
+        CsvImportResult r = CsvImporter.Parse(csv);
+        Assert.Equal(2, r.Passwords.Count);
+        Assert.Equal(3, r.Codes.Count);
+        Assert.Equal("GitHub", r.Codes[0].Issuer);
+        Assert.Equal("JBSWY3DPEHPK3PXP", r.Codes[1].Secret);
+    }
+
+    [Fact]
+    public void RejectsUnknownFormat() =>
+        Assert.Throws<BackupException>(() => CsvImporter.Parse("a,b,c\n1,2,3\n"));
+}
