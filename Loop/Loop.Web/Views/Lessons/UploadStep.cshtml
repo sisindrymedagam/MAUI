@@ -1,0 +1,13 @@
+@{ ViewData["Title"] = "Upload step videos"; }
+<div class="container py-3" style="max-width:520px">
+    <h1 class="h3">Upload step videos</h1>
+    <p class="text-muted">One action per step, up to 60 seconds, filmed upright. Hands only, plain background, no faces, brands or music you don't have rights to.</p>
+    <form id="up" data-purpose="Step" onsubmit="return false">
+        @Html.AntiForgeryToken()
+        <input id="files" class="form-control form-control-lg mb-3" type="file" accept=".mp4,.mov" multiple />
+        <div id="list"></div>
+        <button id="go" class="btn btn-primary btn-lg w-100 mt-2" type="button">Upload</button>
+        <a asp-action="Videos" class="btn btn-outline-secondary w-100 mt-2">Back</a>
+    </form>
+</div>
+@section Scripts { <script src="~/js/uploader.js" asp-append-version="true"></script> }

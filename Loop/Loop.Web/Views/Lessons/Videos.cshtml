@@ -1,0 +1,7 @@
+@model List<Loop.Web.Entities.Short>
+@{ ViewData["Title"] = "Step videos"; }
+<h1 class="h3">Step videos</h1>
+<p><a asp-action="UploadStep" class="btn btn-primary">Upload step videos</a> <a asp-action="Index" class="btn btn-outline-secondary">Back</a></p>
+<table class="table align-middle"><thead><tr><th>Name</th><th>Status</th><th>Length</th></tr></thead><tbody>
+@foreach (var v in Model) { <tr><td>@v.Name</td><td>@(v.Status == Loop.Web.Entities.VideoStatus.Converting ? "Getting ready" : v.Status.ToString()) <span class="small text-muted">@v.FailureReason</span></td><td>@(v.Seconds > 0 ? v.Seconds + " s" : "")</td></tr> }
+</tbody></table>

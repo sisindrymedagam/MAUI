@@ -1,0 +1,582 @@
+{
+ "version": 1,
+ "chapters": [
+  {
+   "name": "Paper",
+   "info": "Fold, tear and build.",
+   "order": 1
+  },
+  {
+   "name": "Drawing",
+   "info": "Look closely and draw.",
+   "order": 2
+  },
+  {
+   "name": "Growing",
+   "info": "Plants that grow where you can see them.",
+   "order": 3
+  },
+  {
+   "name": "Useful",
+   "info": "Things you can do for yourself.",
+   "order": 4
+  }
+ ],
+ "lessons": [
+  {
+   "key": "torn-paper-sun",
+   "chapter": "Paper",
+   "name": "Torn-paper sun",
+   "ages": [
+    "3-4"
+   ],
+   "needsGrownUp": true,
+   "minutes": 8,
+   "materials": "Coloured paper, a paper plate, child-safe glue",
+   "steps": [
+    {
+     "say": "Tear yellow paper into small bits.",
+     "tip": null,
+     "video": "torn-paper-sun-1.mp4"
+    },
+    {
+     "say": "Glue the bits in a circle on the plate.",
+     "tip": null,
+     "video": "torn-paper-sun-2.mp4"
+    },
+    {
+     "say": "Tear long strips and glue them around as sunrays.",
+     "tip": null,
+     "video": "torn-paper-sun-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "paper-fan",
+   "chapter": "Paper",
+   "name": "Fold a paper fan",
+   "ages": [
+    "3-4",
+    "5-8"
+   ],
+   "needsGrownUp": false,
+   "minutes": 6,
+   "materials": "1 sheet of paper",
+   "steps": [
+    {
+     "say": "Fold the paper over by a thumb width.",
+     "tip": "Make each fold the same size.",
+     "video": "paper-fan-1.mp4"
+    },
+    {
+     "say": "Turn the paper and fold again, back and forth.",
+     "tip": null,
+     "video": "paper-fan-2.mp4"
+    },
+    {
+     "say": "Pinch the middle and let the fan open.",
+     "tip": "Tape the middle so it holds.",
+     "video": "paper-fan-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "paper-boat",
+   "chapter": "Paper",
+   "name": "Fold a paper boat",
+   "ages": [
+    "5-8"
+   ],
+   "needsGrownUp": false,
+   "minutes": 8,
+   "materials": "1 sheet of paper",
+   "steps": [
+    {
+     "say": "Fold the paper in half and open it.",
+     "tip": null,
+     "video": "paper-boat-1.mp4"
+    },
+    {
+     "say": "Fold both top corners to the middle line.",
+     "tip": "Press every fold flat with your thumb.",
+     "video": "paper-boat-2.mp4"
+    },
+    {
+     "say": "Fold up the bottom edges, then pull the boat open.",
+     "tip": null,
+     "video": "paper-boat-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "paper-plane",
+   "chapter": "Paper",
+   "name": "Paper plane",
+   "ages": [
+    "5-8",
+    "9-12"
+   ],
+   "needsGrownUp": false,
+   "minutes": 6,
+   "materials": "1 sheet of paper",
+   "steps": [
+    {
+     "say": "Fold the paper in half and open it.",
+     "tip": null,
+     "video": "paper-plane-1.mp4"
+    },
+    {
+     "say": "Fold the top corners to the middle.",
+     "tip": "A sharp nose flies straighter.",
+     "video": "paper-plane-2.mp4"
+    },
+    {
+     "say": "Fold the edges to the middle again and fold the wings down.",
+     "tip": "Bend the back edges up a little to change how it flies.",
+     "video": "paper-plane-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "jumping-frog",
+   "chapter": "Paper",
+   "name": "Jumping frog",
+   "ages": [
+    "9-12"
+   ],
+   "needsGrownUp": false,
+   "minutes": 10,
+   "materials": "1 square piece of paper",
+   "steps": [
+    {
+     "say": "Fold the square in half both ways and open it.",
+     "tip": null,
+     "video": "jumping-frog-1.mp4"
+    },
+    {
+     "say": "Fold the sides in to make a point, then fold the point down.",
+     "tip": "The sharper the folds, the higher it jumps.",
+     "video": "jumping-frog-2.mp4"
+    },
+    {
+     "say": "Fold the back legs and press down to make it jump.",
+     "tip": null,
+     "video": "jumping-frog-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "thumbprint-animals",
+   "chapter": "Drawing",
+   "name": "Thumbprint animals",
+   "ages": [
+    "3-4"
+   ],
+   "needsGrownUp": true,
+   "minutes": 8,
+   "materials": "Washable ink pad, paper, a pen",
+   "steps": [
+    {
+     "say": "Press your thumb on the ink pad.",
+     "tip": null,
+     "video": "thumbprint-animals-1.mp4"
+    },
+    {
+     "say": "Press it on the paper to make a body.",
+     "tip": null,
+     "video": "thumbprint-animals-2.mp4"
+    },
+    {
+     "say": "Draw ears, legs and a face with the pen.",
+     "tip": null,
+     "video": "thumbprint-animals-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "cat-from-circles",
+   "chapter": "Drawing",
+   "name": "Cat from circles",
+   "ages": [
+    "3-4",
+    "5-8"
+   ],
+   "needsGrownUp": false,
+   "minutes": 8,
+   "materials": "Paper and a pencil",
+   "steps": [
+    {
+     "say": "Draw a big circle for the body and a small one for the head.",
+     "tip": null,
+     "video": "cat-from-circles-1.mp4"
+    },
+    {
+     "say": "Add two triangles for ears and a long curl for the tail.",
+     "tip": "Draw lightly first so you can fix mistakes.",
+     "video": "cat-from-circles-2.mp4"
+    },
+    {
+     "say": "Draw the face and whiskers.",
+     "tip": null,
+     "video": "cat-from-circles-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "draw-your-house",
+   "chapter": "Drawing",
+   "name": "Draw your house",
+   "ages": [
+    "5-8"
+   ],
+   "needsGrownUp": false,
+   "minutes": 10,
+   "materials": "Paper, a pencil, colours",
+   "steps": [
+    {
+     "say": "Draw a square and put a triangle on top.",
+     "tip": null,
+     "video": "draw-your-house-1.mp4"
+    },
+    {
+     "say": "Add a door and two windows.",
+     "tip": null,
+     "video": "draw-your-house-2.mp4"
+    },
+    {
+     "say": "Colour it and add a path.",
+     "tip": "Add the things you can see near your own house.",
+     "video": "draw-your-house-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "3d-hand",
+   "chapter": "Drawing",
+   "name": "3D hand",
+   "ages": [
+    "9-12"
+   ],
+   "needsGrownUp": false,
+   "minutes": 10,
+   "materials": "Paper, a pencil, colours",
+   "steps": [
+    {
+     "say": "Trace your hand on the paper.",
+     "tip": null,
+     "video": "3d-hand-1.mp4"
+    },
+    {
+     "say": "Draw lines from each finger to make it look thick.",
+     "tip": "Make lines straight and the same length.",
+     "video": "3d-hand-2.mp4"
+    },
+    {
+     "say": "Shade one side of each finger darker.",
+     "tip": "Dark and light make it look round.",
+     "video": "3d-hand-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "flip-book",
+   "chapter": "Drawing",
+   "name": "Bouncing-ball flip-book",
+   "ages": [
+    "9-12"
+   ],
+   "needsGrownUp": false,
+   "minutes": 12,
+   "materials": "A small pad of sticky notes, a pencil",
+   "steps": [
+    {
+     "say": "Draw a ball at the top of the last page.",
+     "tip": null,
+     "video": "flip-book-1.mp4"
+    },
+    {
+     "say": "On each page before, draw the ball a little lower.",
+     "tip": "Keep the ball the same size each time.",
+     "video": "flip-book-2.mp4"
+    },
+    {
+     "say": "Flick the pages with your thumb to watch it bounce.",
+     "tip": null,
+     "video": "flip-book-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "water-a-plant",
+   "chapter": "Growing",
+   "name": "Water a plant",
+   "ages": [
+    "3-4"
+   ],
+   "needsGrownUp": true,
+   "minutes": 5,
+   "materials": "A plant and a small cup of water",
+   "steps": [
+    {
+     "say": "Touch the soil to see if it is dry.",
+     "tip": null,
+     "video": "water-a-plant-1.mp4"
+    },
+    {
+     "say": "Pour a little water slowly on the soil.",
+     "tip": null,
+     "video": "water-a-plant-2.mp4"
+    }
+   ]
+  },
+  {
+   "key": "bean-in-a-jar",
+   "chapter": "Growing",
+   "name": "Bean in a jar",
+   "ages": [
+    "3-4",
+    "5-8"
+   ],
+   "needsGrownUp": true,
+   "minutes": 10,
+   "materials": "A jar, paper towel, a bean, water",
+   "steps": [
+    {
+     "say": "Fold the paper towel and put it inside the jar.",
+     "tip": null,
+     "video": "bean-in-a-jar-1.mp4"
+    },
+    {
+     "say": "Wet the paper and push the bean between the paper and the glass.",
+     "tip": null,
+     "video": "bean-in-a-jar-2.mp4"
+    },
+    {
+     "say": "Put the jar by a window and check it every day.",
+     "tip": null,
+     "video": "bean-in-a-jar-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "regrow-spring-onions",
+   "chapter": "Growing",
+   "name": "Regrow spring onions",
+   "ages": [
+    "5-8"
+   ],
+   "needsGrownUp": true,
+   "minutes": 8,
+   "materials": "Spring onion roots, a glass, water",
+   "steps": [
+    {
+     "say": "Cut the green tops off and keep the white roots.",
+     "tip": "A grown-up should do the cutting.",
+     "video": "regrow-spring-onions-1.mp4"
+    },
+    {
+     "say": "Stand the roots in a glass with a little water.",
+     "tip": null,
+     "video": "regrow-spring-onions-2.mp4"
+    },
+    {
+     "say": "Change the water every day and watch them grow.",
+     "tip": null,
+     "video": "regrow-spring-onions-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "leaf-rubbing",
+   "chapter": "Growing",
+   "name": "Leaf rubbing",
+   "ages": [
+    "5-8"
+   ],
+   "needsGrownUp": false,
+   "minutes": 8,
+   "materials": "Leaves, paper, a crayon",
+   "steps": [
+    {
+     "say": "Put a leaf under the paper with the veins facing up.",
+     "tip": null,
+     "video": "leaf-rubbing-1.mp4"
+    },
+    {
+     "say": "Rub the side of a crayon over it.",
+     "tip": null,
+     "video": "leaf-rubbing-2.mp4"
+    },
+    {
+     "say": "Do more leaves in different colours.",
+     "tip": null,
+     "video": "leaf-rubbing-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "seed-tape",
+   "chapter": "Growing",
+   "name": "Make seed tape",
+   "ages": [
+    "9-12"
+   ],
+   "needsGrownUp": false,
+   "minutes": 12,
+   "materials": "Paper towel, flour, water, seeds",
+   "steps": [
+    {
+     "say": "Cut the paper towel into long strips.",
+     "tip": null,
+     "video": "seed-tape-1.mp4"
+    },
+    {
+     "say": "Mix flour and water into a thin paste.",
+     "tip": "It should be like thin glue.",
+     "video": "seed-tape-2.mp4"
+    },
+    {
+     "say": "Dab paste in dots and press a seed on each dot.",
+     "tip": "Space the seeds as the seed packet says.",
+     "video": "seed-tape-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "match-the-socks",
+   "chapter": "Useful",
+   "name": "Match the socks",
+   "ages": [
+    "3-4"
+   ],
+   "needsGrownUp": false,
+   "minutes": 5,
+   "materials": "A pile of socks",
+   "steps": [
+    {
+     "say": "Pick one sock and look at its colour.",
+     "tip": null,
+     "video": "match-the-socks-1.mp4"
+    },
+    {
+     "say": "Find the sock that looks the same and put them together.",
+     "tip": null,
+     "video": "match-the-socks-2.mp4"
+    }
+   ]
+  },
+  {
+   "key": "tie-a-shoelace",
+   "chapter": "Useful",
+   "name": "Tie a shoelace",
+   "ages": [
+    "5-8"
+   ],
+   "needsGrownUp": false,
+   "minutes": 10,
+   "materials": "A shoe with laces",
+   "steps": [
+    {
+     "say": "Cross the laces and pull one under to make a knot.",
+     "tip": null,
+     "video": "tie-a-shoelace-1.mp4"
+    },
+    {
+     "say": "Make a loop with one lace.",
+     "tip": null,
+     "video": "tie-a-shoelace-2.mp4"
+    },
+    {
+     "say": "Wrap the other lace around the loop and pull it through.",
+     "tip": "Pull both loops to make the bow tight.",
+     "video": "tie-a-shoelace-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "fold-a-t-shirt",
+   "chapter": "Useful",
+   "name": "Fold a T-shirt",
+   "ages": [
+    "5-8",
+    "9-12"
+   ],
+   "needsGrownUp": false,
+   "minutes": 6,
+   "materials": "A T-shirt",
+   "steps": [
+    {
+     "say": "Lay the T-shirt flat and fold one side to the middle.",
+     "tip": null,
+     "video": "fold-a-t-shirt-1.mp4"
+    },
+    {
+     "say": "Fold the sleeve back and do the other side.",
+     "tip": null,
+     "video": "fold-a-t-shirt-2.mp4"
+    },
+    {
+     "say": "Fold the bottom up to the collar.",
+     "tip": "Smooth it flat so it stacks neatly.",
+     "video": "fold-a-t-shirt-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "sew-a-button",
+   "chapter": "Useful",
+   "name": "Sew on a button",
+   "ages": [
+    "9-12"
+   ],
+   "needsGrownUp": true,
+   "minutes": 15,
+   "materials": "A button, thread, a blunt needle, cloth",
+   "steps": [
+    {
+     "say": "Thread the needle and make a knot at the end.",
+     "tip": "A grown-up should watch every time the needle is used.",
+     "video": "sew-a-button-1.mp4"
+    },
+    {
+     "say": "Push the needle up through the cloth and one hole of the button.",
+     "tip": null,
+     "video": "sew-a-button-2.mp4"
+    },
+    {
+     "say": "Go down the other hole and repeat, then knot at the back.",
+     "tip": null,
+     "video": "sew-a-button-3.mp4"
+    }
+   ]
+  },
+  {
+   "key": "wrap-a-gift",
+   "chapter": "Useful",
+   "name": "Wrap a gift",
+   "ages": [
+    "9-12"
+   ],
+   "needsGrownUp": true,
+   "minutes": 12,
+   "materials": "A gift, wrapping paper, tape, scissors",
+   "steps": [
+    {
+     "say": "Cut the paper so it goes around the gift with some extra.",
+     "tip": "A grown-up should watch while you use scissors.",
+     "video": "wrap-a-gift-1.mp4"
+    },
+    {
+     "say": "Fold the sides over and tape them.",
+     "tip": null,
+     "video": "wrap-a-gift-2.mp4"
+    },
+    {
+     "say": "Fold the ends into points and tape them down.",
+     "tip": "Fold the edges sharply for a neat look.",
+     "video": "wrap-a-gift-3.mp4"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+@model Loop.Web.Controllers.LessonsController.LessonForm
+@{
+    ViewData["Title"] = Model.Id == 0 ? "New lesson" : "Edit lesson";
+    var chapters = (List<Loop.Web.Entities.Chapter>)ViewBag.Chapters;
+    var videos = (List<Loop.Web.Entities.Short>)ViewBag.StepVideos;
+    bool ro = ViewBag.ReadOnly == true;
+}
+<div class="container py-3" style="max-width:640px">
+<h1 class="h3">@ViewData["Title"]</h1>
+@if (ro) { <div class="alert alert-info">Starter lessons can't be changed. Go back and press Copy to make your own version.</div> }
+<div asp-validation-summary="All" class="text-danger"></div>
+<form asp-action="Edit" method="post">
+    <input type="hidden" asp-for="Id" />
+    <div class="mb-3"><label class="form-label">Name</label><input asp-for="Name" class="form-control" maxlength="80" /></div>
+    <div class="mb-3"><label class="form-label">Chapter</label>
+        <select asp-for="ChapterId" class="form-select">@foreach (var c in chapters) { <option value="@c.Id">@c.Name</option> }</select></div>
+    <div class="mb-3"><label class="form-label">Ages</label>
+        @foreach (var a in Loop.Web.Entities.AgeGroups.All) { <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="Ages" value="@a" id="a@(a)" @(Model.Ages.Contains(a) ? "checked" : "") /><label class="form-check-label" for="a@(a)">@a</label></div> }
+    </div>
+    <div class="row g-2 mb-3">
+        <div class="col-6"><label class="form-label">Minutes</label><input asp-for="Minutes" type="number" min="1" max="60" class="form-control" /></div>
+        <div class="col-6 pt-4"><div class="form-check"><input asp-for="NeedsGrownUp" class="form-check-input" /><label class="form-check-label" asp-for="NeedsGrownUp">With a grown-up</label></div>
+            <div class="form-text">Scissors, needles, glue, heat and small parts always need this.</div></div>
+    </div>
+    <div class="mb-3"><label class="form-label">Materials</label><input asp-for="Materials" class="form-control" /></div>
+    <div class="mb-3 form-check"><input asp-for="Enabled" class="form-check-input" /><label asp-for="Enabled" class="form-check-label">Show on phones</label></div>
+
+    <h2 class="h5">Steps (2 or 3, up to 60 seconds each)</h2>
+    @for (int i = 0; i < 3; i++)
+    {
+        var step = i < Model.Steps.Count ? Model.Steps[i] : new Loop.Web.Controllers.LessonsController.StepForm();
+        <div class="card mb-2"><div class="card-body">
+            <div class="fw-semibold mb-1">Step @(i + 1)</div>
+            <select name="Steps[@i].ShortId" class="form-select mb-2">
+                <option value="">No video</option>
+                @foreach (var v in videos) { <option value="@v.Id" selected="@(step.ShortId == v.Id)">@v.Name (@v.Status)</option> }
+            </select>
+            <input name="Steps[@i].Instruction" value="@step.Instruction" class="form-control mb-2" placeholder="What to do, in one sentence" />
+            <input name="Steps[@i].Tip" value="@step.Tip" class="form-control" placeholder="Extra tip for ages 9–12 (optional)" />
+        </div></div>
+    }
+    <div class="d-grid gap-2 mt-3">
+        @if (!ro) { <button class="btn btn-primary" type="submit">Save lesson</button> }
+        <a asp-action="Index" class="btn btn-outline-secondary">Back</a>
+    </div>
+</form>
+<p class="small text-muted mt-3">A lesson reaches phones only when it has 2 or 3 steps, every video is ready, and it is shown. <a asp-action="UploadStep">Upload a step video</a>.</p>
+</div>
