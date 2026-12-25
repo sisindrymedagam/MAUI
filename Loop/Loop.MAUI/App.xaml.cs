@@ -29,9 +29,10 @@ public partial class App : Application
     {
         // Run off the UI thread so blocking on the result can never deadlock
         AuthService? authService = serviceProvider.GetService<AuthService>();
-        bool loggedIn = authService != null && Task.Run(authService.IsLoggedInAsync).GetAwaiter().GetResult();
+        // An expired token still opens the player, so saved videos work offline
+        bool hasSession = authService != null && Task.Run(authService.HasSessionAsync).GetAwaiter().GetResult();
 
-        Page root = loggedIn ? new MainPage(serviceProvider) : new LoginPage(serviceProvider);
+        Page root = hasSession ? new MainPage(serviceProvider) : new LoginPage(serviceProvider);
         Window window = new(new NavigationPage(root));
         window.Destroying += (s, e) => App.StopVideoIfPlaying();
         window.Deactivated += (s, e) => App.StopVideoIfPlaying();

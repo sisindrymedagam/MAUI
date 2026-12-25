@@ -30,9 +30,12 @@ public class ApiService
 
     private void HandleUnauthorized()
     {
-        // Session expired / token rejected: clear session and route to login
-        SecureStorage.RemoveAll();
-        Preferences.Clear();
+        // Token rejected by the server: drop the token and route to login.
+        // The email stays so that LoginAsync can tell whether a different account signs in.
+        SecureStorage.Remove(Constants.TokenName);
+        SecureStorage.Remove(Constants.TokenExpirationName);
+        Preferences.Remove(Constants.TokenName);
+        Preferences.Remove(Constants.TokenExpirationName);
 
         MainThread.BeginInvokeOnMainThread(() =>
         {
@@ -71,7 +74,7 @@ public class ApiService
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 HandleUnauthorized();
 
-            throw new HttpRequestException($"{(int)response.StatusCode} {response.ReasonPhrase}: {body}");
+            throw new HttpRequestException($"{(int)response.StatusCode} {response.ReasonPhrase}: {body}", null, response.StatusCode);
         }
 
         return JsonSerializer.Deserialize<T>(body, JsonOptions)!;

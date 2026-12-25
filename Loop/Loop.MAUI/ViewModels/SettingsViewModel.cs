@@ -63,16 +63,58 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        await _syncService.SyncAsync(true);
-        _cacheService.ClearCache();
+        SyncResult result = await _syncService.SyncAsync(true);
+
+        // ApiService has already opened the login page
+        if (result.Status == SyncStatus.SignInRequired) return;
+
+        Page? page = Application.Current?.Windows.FirstOrDefault()?.Page;
+
+        if (result.Status == SyncStatus.Failed)
+        {
+            if (page != null)
+                await page.DisplayAlertAsync("Sync", "Couldn't check for new videos. Your saved ones still work.", "OK");
+            return;
+        }
+
+        // Remove videos deleted on the server, then replace saved copies one at a time.
+        // Videos not saved yet are downloaded by the player page.
+        _cacheService.EnforceCacheLimit([.. result.Items.Select(s => s.Id)]);
+        bool allRefreshed = await RefreshSavedVideosAsync(result.Items);
+
         Preferences.Set(Constants.CurrentVideoIndexName, 0);
         Preferences.Remove(Constants.CurrentVideoIdName);
         await LoadInfo();
 
-        Page? page = Application.Current?.Windows.FirstOrDefault()?.Page;
         if (page != null)
-            await page.DisplayAlertAsync("Sync", "Sync completed. Go back to reload your videos.", "OK");
+            await page.DisplayAlertAsync("Sync",
+                allRefreshed ? "Your videos are up to date." : "The list is up to date, but some videos couldn't be updated. Your saved copies still work.",
+                "OK");
         NavigationHandler.NavigateTo(new MainPage(serviceProvider));
+    }
+
+    private async Task<bool> RefreshSavedVideosAsync(List<ShortsListDto> items)
+    {
+        bool allRefreshed = true;
+        int failuresInARow = 0;
+
+        foreach (ShortsListDto item in items)
+        {
+            try
+            {
+                if (_cacheService.GetCachedPath(item.Id, item.URL) is null) continue;
+                await _cacheService.RefreshAsync(item.Id, item.URL);
+                failuresInARow = 0;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Refresh failed: {ex.Message}");
+                allRefreshed = false;
+                if (++failuresInARow >= 3) break; // connection is probably gone
+            }
+        }
+
+        return allRefreshed;
     }
 
     [RelayCommand]

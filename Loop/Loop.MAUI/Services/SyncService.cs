@@ -2,6 +2,16 @@ using Loop.MAUI.Models;
 
 namespace Loop.MAUI.Services;
 
+public enum SyncStatus
+{
+    Success,
+    SignInRequired,
+    Failed
+}
+
+/// <summary>Items is always the full saved list, whatever the status.</summary>
+public record SyncResult(SyncStatus Status, List<ShortsListDto> Items);
+
 public class SyncService
 {
     private readonly ApiService _api;
@@ -15,7 +25,7 @@ public class SyncService
         _authService = authService;
     }
 
-    public async Task<List<ShortsListDto>> SyncAsync(bool force = false)
+    public async Task<SyncResult> SyncAsync(bool force = false)
     {
         try
         {
@@ -24,7 +34,7 @@ public class SyncService
             if (string.IsNullOrEmpty(token))
             {
                 // No valid token, return cached data only
-                return await _db.GetShortsAsync();
+                return new SyncResult(SyncStatus.SignInRequired, await _db.GetShortsAsync());
             }
 
             DateTime lastSync = Preferences.Get(Constants.LastSyncUtcName, Constants.MinDateTime);
@@ -46,13 +56,18 @@ public class SyncService
             Preferences.Set(Constants.LastSyncUtcName, result.ServerSyncTime);
 
             // Return the full merged list (not just the delta)
-            return await _db.GetShortsAsync();
+            return new SyncResult(SyncStatus.Success, await _db.GetShortsAsync());
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            // ApiService has already routed to the login page
+            return new SyncResult(SyncStatus.SignInRequired, await _db.GetShortsAsync());
         }
         catch (Exception ex)
         {
-            // Log error but return cached data
+            // Report the failure, with the saved list so playback can continue
             System.Diagnostics.Debug.WriteLine($"Sync error: {ex.Message}");
-            return await _db.GetShortsAsync();
+            return new SyncResult(SyncStatus.Failed, await _db.GetShortsAsync());
         }
     }
 

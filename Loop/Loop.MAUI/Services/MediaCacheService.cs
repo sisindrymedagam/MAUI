@@ -4,7 +4,12 @@ namespace Loop.MAUI.Services;
 
 public class MediaCacheService
 {
-    private readonly HttpClient _httpClient = new();
+    public const long MaxCacheBytes = 500L * 1024 * 1024;
+
+    // A download may take as long as it needs, but not go this long without receiving data
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
+
+    private readonly HttpClient _httpClient = new() { Timeout = Timeout.InfiniteTimeSpan };
     private readonly ConcurrentDictionary<int, Lazy<Task<string>>> _inflight = new();
 
     private static string CacheDir
@@ -26,6 +31,28 @@ public class MediaCacheService
         return Path.Combine(CacheDir, $"{id}{ext}");
     }
 
+    /// <summary>Returns the saved file's path, or null if this video isn't on the phone.</summary>
+    public string? GetCachedPath(int id, string url)
+    {
+        string localPath = GetCachePath(id, url);
+        return File.Exists(localPath) ? localPath : null;
+    }
+
+    public long GetCacheSizeBytes()
+    {
+        return new DirectoryInfo(CacheDir).GetFiles().Sum(f => f.Length);
+    }
+
+    /// <summary>
+    /// Downloads the video again and replaces the saved copy only once the new one is complete.
+    /// If the download fails, the old copy is untouched.
+    /// </summary>
+    public Task<string> RefreshAsync(int id, string url)
+    {
+        string localPath = GetCachePath(id, url);
+        return _inflight.GetOrAdd(id, _ => new Lazy<Task<string>>(() => DownloadAsync(id, url, localPath, overwrite: true))).Value;
+    }
+
     /// <summary>
     /// Returns cached file if available, otherwise downloads and caches it.
     /// Concurrent requests for the same video share a single download.
@@ -40,20 +67,28 @@ public class MediaCacheService
         return lazy.Value;
     }
 
-    private async Task<string> DownloadAsync(int id, string url, string localPath)
+    private async Task<string> DownloadAsync(int id, string url, string localPath, bool overwrite = false)
     {
         string tempPath = localPath + ".tmp";
         try
         {
-            if (File.Exists(localPath))
+            if (!overwrite && File.Exists(localPath))
                 return localPath;
 
-            using (HttpResponseMessage response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+            using CancellationTokenSource stall = new(StallTimeout);
+            using (HttpResponseMessage response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false))
             {
                 response.EnsureSuccessStatusCode();
-                await using Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                await using Stream stream = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
                 await using FileStream fileStream = File.Create(tempPath);
-                await stream.CopyToAsync(fileStream).ConfigureAwait(false);
+
+                byte[] buffer = new byte[81920];
+                int read;
+                while ((read = await stream.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0)
+                {
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read)).ConfigureAwait(false);
+                    stall.CancelAfter(StallTimeout); // data arrived, restart the clock
+                }
             }
 
             // Atomic publish: a file at the final path is always complete
@@ -86,7 +121,7 @@ public class MediaCacheService
     }
 
     /// <summary>Removes cached files for videos that no longer exist and trims to a size limit (oldest access first).</summary>
-    public void EnforceCacheLimit(IReadOnlyCollection<int> keepIds, long maxSizeBytes = 500L * 1024 * 1024)
+    public void EnforceCacheLimit(IReadOnlyCollection<int> keepIds, long maxSizeBytes = MaxCacheBytes)
     {
         List<FileInfo> files = [.. new DirectoryInfo(CacheDir).GetFiles().Where(f => !f.Name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))];
 
