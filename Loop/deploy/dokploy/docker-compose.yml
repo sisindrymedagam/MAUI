@@ -1,0 +1,65 @@
+# Loop server for Dokploy (or plain `docker compose up -d`).
+# Needs an Intel/AMD host: Microsoft's SQL Server image does not run on ARM boards.
+services:
+  web:
+    build:
+      context: ../../Loop.Web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "Server=db;Database=Loop;User Id=sa;Password=${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
+      Jwt__Key: ${JWT_KEY:?set JWT_KEY (32+ random characters)}
+      Jwt__Issuer: ${JWT_ISSUER:-loop}
+      Jwt__Audience: ${JWT_AUDIENCE:-loop}
+      FileUpload__ServerBaseUrl: ${PUBLIC_URL:-}
+    volumes:
+      - loop-videos:/data/videos   # private video files
+      - loop-logs:/data/logs
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /api/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q 200 <&3'"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD}
+    volumes:
+      - loop-db:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Nightly copy of the database and videos, kept 7 days, into the loop-backups volume.
+  backup:
+    image: mcr.microsoft.com/mssql-tools18
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD}
+    volumes:
+      - loop-db:/var/opt/mssql
+      - loop-videos:/data/videos:ro
+      - loop-backups:/backups
+      - ./backup.sh:/backup.sh:ro
+    entrypoint: ["/bin/bash", "/backup.sh"]
+
+volumes:
+  loop-videos:
+  loop-logs:
+  loop-db:
+  loop-backups:
