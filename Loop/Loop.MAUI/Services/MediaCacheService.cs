@@ -11,6 +11,12 @@ public class MediaCacheService
 
     private readonly HttpClient _httpClient = new() { Timeout = Timeout.InfiniteTimeSpan };
     private readonly ConcurrentDictionary<int, Lazy<Task<string>>> _inflight = new();
+    private readonly ISecureStorageService _secureStorage;
+
+    public MediaCacheService(ISecureStorageService secureStorage)
+    {
+        _secureStorage = secureStorage;
+    }
 
     private static string CacheDir
     {
@@ -76,7 +82,13 @@ public class MediaCacheService
                 return localPath;
 
             using CancellationTokenSource stall = new(StallTimeout);
-            using (HttpResponseMessage response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false))
+            // The server only serves videos to signed-in phones
+            using HttpRequestMessage request = new(HttpMethod.Get, url);
+            string? token = await _secureStorage.GetAsync(Constants.TokenName).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(token))
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+            using (HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false))
             {
                 response.EnsureSuccessStatusCode();
                 await using Stream stream = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);

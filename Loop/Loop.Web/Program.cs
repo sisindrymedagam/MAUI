@@ -2,6 +2,8 @@ using Loop.Web.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Loop.Web.Services;
+using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -53,12 +55,24 @@ builder.Services.AddAuthentication("Cookies")
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<VideoStorage>();
+builder.Services.AddSingleton<LoginThrottle>();
 
-// Allow larger multi-file video uploads (5 files x 5 MB + overhead)
-builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = 40 * 1024 * 1024);
+// Behind Dokploy's proxy the app sees http; trust the proxy's headers so links and cookies use https
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
+// Uploads: up to 200 MB a video; the controller sets the per-request limit
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 620L * 1024 * 1024);
 
 WebApplication app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();
 
 // Apply pending migrations at startup
@@ -67,11 +81,13 @@ using (IServiceScope scope = app.Services.CreateScope())
     ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
     // Apply pending migrations if any exist
-    if (db.Database.GetPendingMigrations().Any())
+    if (db.Database.IsRelational() && db.Database.GetPendingMigrations().Any())
     {
         db.Database.Migrate();
     }
 }
+
+MoveLegacyUploads(app);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -85,7 +101,10 @@ else
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+if (app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseStaticFiles();
 
 app.UseRouting();
@@ -93,8 +112,32 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapGet("/api/health", () => Results.Ok(new { app = "Loop", version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "1.0.0" }))
+    .AllowAnonymous();
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Shorts}/{action=Index}/{id?}");
 
 app.Run();
+
+// Earlier versions kept videos in wwwroot/uploads, which anyone could open. Move them into private storage once.
+static void MoveLegacyUploads(WebApplication app)
+{
+    using IServiceScope scope = app.Services.CreateScope();
+    ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    VideoStorage storage = scope.ServiceProvider.GetRequiredService<VideoStorage>();
+    string legacy = Path.Combine(app.Environment.WebRootPath ?? "", app.Configuration["FileUpload:FolderPath"] ?? "uploads");
+
+    foreach (Loop.Web.Entities.Short video in db.Shorts.Where(s => s.FileKey == null).ToList())
+    {
+        string name = Path.GetFileName(Uri.TryCreate(video.URL, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : video.URL);
+        string source = Path.Combine(legacy, name);
+        if (name.Length == 0 || !File.Exists(source)) continue;
+        File.Move(source, Path.Combine(storage.Root, name), overwrite: false);
+        video.FileKey = name;
+        video.URL = "private";
+    }
+    db.SaveChanges();
+}
+public partial class Program;

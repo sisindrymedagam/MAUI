@@ -10,7 +10,7 @@ namespace Loop.Web.Controllers.Api;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-public class SyncController(ApplicationDbContext context) : ControllerBase
+public class SyncController(ApplicationDbContext context, IConfiguration configuration) : ControllerBase
 {
     /// <summary>
     /// Retrieves Shorts updates and deletes since the last synchronization.
@@ -32,20 +32,22 @@ public class SyncController(ApplicationDbContext context) : ControllerBase
     public async Task<IActionResult> Index([FromQuery] DateTime? lastSync)
     {
         DateTime serverTime = DateTime.UtcNow;
+        string configured = configuration["FileUpload:ServerBaseUrl"] ?? "";
+        string baseUrl = (string.IsNullOrWhiteSpace(configured) ? $"{Request.Scheme}://{Request.Host}" : configured).TrimEnd('/');
         // Small overlap guards against rows committed just after the previous sync time was taken;
         // clients upsert by Id so re-delivery is harmless.
         DateTime? since = lastSync?.ToUniversalTime().AddMinutes(-2);
         SyncDto<ShortsListDto> syncViewModel = new()
         {
             ServerSyncTime = serverTime,
-            Updates = await context.Shorts.Where(s => since == null || s.CreatedOn > since).AsNoTracking()
+            Updates = await context.Shorts.Where(s => s.FileKey != null && (since == null || s.CreatedOn > since)).AsNoTracking()
             .Select(s => new ShortsListDto
             {
                 Id = s.Id,
                 Name = s.Name,
                 Type = s.Type,
                 Size = s.Size,
-                URL = s.URL
+                URL = baseUrl + "/media/" + s.Id
             }).ToListAsync(),
             Deletes = await context.DeletedContents.Where(s => since == null || s.DeletedOn > since)
             .Select(s => s.DeletedContentId).ToListAsync()
