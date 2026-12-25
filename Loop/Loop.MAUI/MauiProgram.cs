@@ -1,56 +1,43 @@
-﻿using CommunityToolkit.Maui;
-using Loop.MAUI.Pages;
+using CommunityToolkit.Maui;
+using CommunityToolkit.Maui.Core;
 using Loop.MAUI.Services;
-using Loop.MAUI.ViewModels;
-using MauiIcons.Fluent;
+using Loop.MAUI.Ui;
 using Microsoft.Extensions.Logging;
 
-namespace Loop.MAUI
+namespace Loop.MAUI;
+
+public static class MauiProgram
 {
-    public static class MauiProgram
+    public static MauiApp CreateMauiApp()
     {
-        public static MauiApp CreateMauiApp()
-        {
-            MauiAppBuilder builder = MauiApp.CreateBuilder();
-            builder
-                .UseMauiApp<App>()
-                .UseMauiCommunityToolkit()
-                .UseMauiCommunityToolkitMediaElement(isAndroidForegroundServiceEnabled: false)
-                .UseFluentMauiIcons()
-                .ConfigureFonts(fonts =>
-                {
-                    fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                    fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
-                });
+        MauiAppBuilder builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
+            .UseMauiCommunityToolkit()
+            .UseMauiCommunityToolkitMediaElement(isAndroidForegroundServiceEnabled: false)
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+            });
 
 #if DEBUG
-            builder.Logging.AddDebug();
+        builder.Logging.AddDebug();
 #endif
 
-            // Core services
-            builder.Services.AddSingleton<ShortsDatabase>();
-            builder.Services.AddSingleton<ApiService>();
-            builder.Services.AddSingleton<MediaCacheService>();
+        builder.Services.AddSingleton<ISecureStorageService, SecureStorageService>();
+        builder.Services.AddSingleton<Store>();
+        builder.Services.AddSingleton<Downloads>();
+        builder.Services.AddSingleton<ServerClient>();
+        builder.Services.AddSingleton<Session>();
+        builder.Services.AddSingleton<SyncEngine>();
+        builder.Services.AddSingleton<ScreenTimeService>();
+        builder.Services.AddSingleton<PinService>();
+        builder.Services.AddSingleton<EraseService>();
+        builder.Services.AddSingleton<Host>();
 
-            // New services with interfaces
-            builder.Services.AddSingleton<ISecureStorageService, SecureStorageService>();
-            builder.Services.AddSingleton<IValidationService, ValidationService>();
-
-            // Services that depend on the new services
-            builder.Services.AddSingleton<AuthService>();
-            builder.Services.AddSingleton<SyncService>();
-
-            // ViewModels
-            builder.Services.AddTransient<LoginViewModel>();
-            builder.Services.AddTransient<ShortsViewModel>();
-            builder.Services.AddTransient<SettingsViewModel>();
-
-            // Pages
-            builder.Services.AddTransient<MainPage>();
-            builder.Services.AddTransient<LoginPage>();
-            builder.Services.AddTransient<SettingsPage>();
-
-            return builder.Build();
-        }
+        MauiApp app = builder.Build();
+        Ioc.Services = app.Services;
+        return app;
     }
 }

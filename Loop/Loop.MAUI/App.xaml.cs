@@ -1,50 +1,44 @@
-using Loop.MAUI.Pages;
+using Loop.MAUI.Screens;
 using Loop.MAUI.Services;
+using Loop.MAUI.Ui;
+using Loop.Core;
 
 namespace Loop.MAUI;
 
 public partial class App : Application
 {
-    private readonly IServiceProvider serviceProvider;
-
-    public App(IServiceProvider _serviceProvider)
+    public App()
     {
-        serviceProvider = _serviceProvider;
-        if (Current != null)
-        {
-            Current.UserAppTheme = AppTheme.Dark;
-        }
+        UserAppTheme = AppTheme.Dark;
         InitializeComponent();
-    }
-
-    protected override async void OnStart()
-    {
-        base.OnStart();
-        
-        // Initialize any startup services here if needed
-        await Task.CompletedTask;
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        // Run off the UI thread so blocking on the result can never deadlock
-        AuthService? authService = serviceProvider.GetService<AuthService>();
-        // An expired token still opens the player, so saved videos work offline
-        bool hasSession = authService != null && Task.Run(authService.HasSessionAsync).GetAwaiter().GetResult();
-
-        Page root = hasSession ? new MainPage(serviceProvider) : new LoginPage(serviceProvider);
-        Window window = new(new NavigationPage(root));
-        window.Destroying += (s, e) => App.StopVideoIfPlaying();
-        window.Deactivated += (s, e) => App.StopVideoIfPlaying();
+        Host host = Ioc.Get<Host>();
+        Window window = new(host);
+        window.Created += async (_, _) => await StartAsync(host);
+        window.Stopped += (_, _) => Leave(host);
+        window.Deactivated += (_, _) => Leave(host);
+        window.Resumed += (_, _) => _ = Ioc.Get<SyncEngine>().SyncAsync();
         return window;
     }
 
-    private static void StopVideoIfPlaying()
+    private static async Task StartAsync(Host host)
     {
-        if (Current?.Windows.FirstOrDefault()?.Page is NavigationPage navigationPage)
-        {
-            MainPage? shortsPage = navigationPage.CurrentPage as MainPage;
-            shortsPage?.StopVideo();
-        }
+        // A reset or sign-out that was interrupted is finished before any screen shows
+        await Ioc.Get<EraseService>().FinishPendingAsync();
+        Session session = Ioc.Get<Session>();
+        Screen first;
+        if (string.IsNullOrEmpty(Prefs.Get(Keys.ServerAddress))) first = new ServerSetupScreen();
+        else if (string.IsNullOrEmpty(session.Email) || !session.Onboarded) first = new SignInScreen();
+        else first = new HomeScreen();
+        await host.ReplaceAsync(first);
+    }
+
+    private static void Leave(Host host)
+    {
+        Ioc.Get<ScreenTimeService>().StopAll();
+        _ = host.LockSettingsIfOpenAsync();
     }
 }
