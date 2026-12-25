@@ -8,11 +8,15 @@ public class VideoStorage
 {
     public string Root { get; }
 
+    /// <summary>Uploads in progress and files waiting for conversion.</summary>
+    public string Incoming => Path.Combine(Root, "incoming");
+
     public VideoStorage(IConfiguration configuration, IWebHostEnvironment env)
     {
         string configured = configuration["Storage:Path"] ?? Path.Combine(env.ContentRootPath, "App_Data", "videos");
         Root = Path.GetFullPath(configured);
         Directory.CreateDirectory(Root);
+        Directory.CreateDirectory(Incoming);
     }
 
     /// <summary>Returns the full path for a key, or null if the key tries to leave the folder.</summary>

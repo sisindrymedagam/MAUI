@@ -1,30 +1,31 @@
-﻿﻿@using P.Pager.Mvc.Core
+@using P.Pager.Mvc.Core
 @using P.Pager
 @model IEnumerable<Loop.Web.Models.ShortsListDto>
-@{
-    ViewData["Title"] = "Shorts List";
-}
-<h1>Shorts List</h1>
-<p>
-    <a asp-action="Create" class="btn btn-primary">Create New Short</a>
-</p>
-<table class="table">
-    <thead>
-        <tr>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Size (Mb)</th>
-        </tr>
-    </thead>
+@{ ViewData["Title"] = "Loop videos"; }
+<h1 class="h3">Loop videos</h1>
+<p><a asp-action="Create" class="btn btn-primary">Upload videos</a></p>
+<div class="table-responsive">
+<table class="table align-middle">
+    <thead><tr><th>Title</th><th>Status</th><th>Length</th><th>Size</th></tr></thead>
     <tbody>
-        @foreach (var item in Model)
-        {
-            <tr>
-                <td><a asp-action="Details" asp-route-id="@item.Id">@item.Name</a></td>
-                <td>@item.Type</td>
-                <td>@item.SizeInMB</td>
-            </tr>
-        }
+    @foreach (var item in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@item.Id">@item.Name</a></td>
+            <td>
+                @switch (item.Status)
+                {
+                    case "Ready": <span class="badge bg-success">Ready</span> break;
+                    case "Converting": <span class="badge bg-warning text-dark">Getting ready</span> break;
+                    case "Failed": <span class="badge bg-danger">Failed</span> <div class="small text-muted">@item.Reason</div> break;
+                    default: <span class="badge bg-secondary">@item.Status</span> break;
+                }
+            </td>
+            <td>@(item.Seconds > 0 ? item.Seconds + " s" : "")</td>
+            <td>@item.SizeInMB</td>
+        </tr>
+    }
     </tbody>
 </table>
+</div>
 @Html.Pager((IPager)Model, page => Url.Action("Index", new { page }), PrePagerOptions.MinimalWithEntriesText)

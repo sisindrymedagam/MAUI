@@ -1,57 +1,55 @@
-@model Loop.Web.Models.ShortDetailsDto
+@model Loop.Web.Entities.Short
 @{
-    ViewData["Title"] = "Short Details";
+    ViewData["Title"] = Model.Name;
+    var children = (List<Loop.Web.Entities.Child>)ViewBag.Children;
+    var selected = (List<int>)ViewBag.Selected;
 }
+<div class="container py-3" style="max-width:560px">
+    <h1 class="h3">@Model.Name</h1>
+    @if (TempData["Error"] is string err) { <div class="alert alert-danger">@err</div> }
+    @if (Model.Status == Loop.Web.Entities.VideoStatus.Ready)
+    {
+        <video controls playsinline preload="metadata" class="w-100 rounded mb-3" style="max-height:60vh" src="/media/@Model.Id"></video>
+    }
+    else if (Model.Status == Loop.Web.Entities.VideoStatus.Converting) { <div class="alert alert-warning">Getting this video ready. Check back in a minute.</div> }
+    else { <div class="alert alert-danger">@Model.FailureReason</div> }
 
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-7 col-md-9">
-            <div class="card rounded-4">
-                <div class="card-header bg-white border-0 d-flex align-items-center gap-2" style="min-height: 70px;">
-                    <i class="bi bi-youtube text-danger fs-2"></i>
-                    <h3 class="mb-0 fw-semibold">@Model.Name</h3>
-                </div>
-                <div class="card-body">
-                    <div class="mb-4 text-center">
-                        @if (!string.IsNullOrEmpty(Model.URL))
-                        {
-                            <video class="rounded-3 shadow-sm" style="max-width:100%;height:auto;" controls>
-                                <source src="@Model.URL" type="@Model.Type" />
-                                Your browser does not support the video tag.
-                            </video>
-                        }
-                    </div>
-                    <ul class="list-group list-group-flush mb-4">
-                        <li class="list-group-item bg-transparent border-0 ps-0">
-                            <i class="bi bi-film text-danger me-2"></i>
-                            <span class="fw-medium">Type:</span> @Model.Type
-                        </li>
-                        <li class="list-group-item bg-transparent border-0 ps-0">
-                            <i class="bi bi-hdd-stack text-primary me-2"></i>
-                            <span class="fw-medium">Size:</span> @Model.SizeInMB
-                        </li>
-                        <li class="list-group-item bg-transparent border-0 ps-0">
-                            <i class="bi bi-link-45deg text-success me-2"></i>
-                            <span class="fw-medium">URL:</span> <a href="@Model.URL" target="_blank">@Model.URL</a>
-                        </li>
-                        <li class="list-group-item bg-transparent border-0 ps-0">
-                            <i class="bi bi-calendar-plus text-info me-2"></i>
-                            <span class="fw-medium">Created At:</span> @Model.CreatedOn.ToString("g")
-                        </li>
-                        <li class="list-group-item bg-transparent border-0 ps-0">
-                            <i class="bi bi-person-plus text-secondary me-2"></i>
-                            <span class="fw-medium">Created By:</span> @Model.CreatedBy
-                        </li>
-                    </ul>
-                    <div class="d-flex justify-content-between mt-4">
-                        <form asp-action="Delete" class="mb-0">
-                            <input type="hidden" asp-for="Id" />
-                            <button type="submit" class="btn btn-danger px-4 rounded-pill"><i class="bi bi-trash3 me-1"></i>Delete</button>
-                        </form>
-                        <a asp-action="Index" class="btn btn-outline-secondary px-4 rounded-pill"><i class="bi bi-arrow-left me-1"></i>Back to List</a>
-                    </div>
-                </div>
-            </div>
+    <form asp-action="Edit" method="post" class="mb-4">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <div class="mb-3"><label class="form-label">Title</label><input name="title" class="form-control" value="@Model.Name" maxlength="80" /></div>
+        <div class="mb-3">
+            <label class="form-label">Who sees it</label>
+            <div class="form-text mb-1">Leave all unticked and every child sees it.</div>
+            @foreach (var c in children)
+            {
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="childIds" value="@c.Id" id="c@(c.Id)" @(selected.Contains(c.Id) ? "checked" : "") /><label class="form-check-label" for="c@(c.Id)">@c.Nickname</label></div>
+            }
         </div>
-    </div>
+        <button class="btn btn-primary w-100" type="submit">Save</button>
+    </form>
+
+    <form id="up" onsubmit="return false" class="mb-4">
+        @Html.AntiForgeryToken()
+        <label class="form-label">Replace the video file</label>
+        <input id="files" class="form-control mb-2" type="file" accept=".mp4,.mov" />
+        <div id="list"></div>
+        <button id="replace" type="button" class="btn btn-outline-primary w-100">Upload new file</button>
+    </form>
+
+    <form asp-action="Delete" method="post" onsubmit="return confirm('Delete this video?');">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <button class="btn btn-danger w-100" type="submit">Delete video</button>
+    </form>
+    <a asp-action="Index" class="btn btn-link w-100 mt-2">Back to list</a>
 </div>
+@section Scripts {
+<script src="~/js/uploader.js" asp-append-version="true"></script>
+<script>
+document.getElementById('replace').addEventListener('click', async () => {
+    const f = document.getElementById('files').files[0]; if (!f) return;
+    const row = document.createElement('div'); row.className = 'small'; document.getElementById('list').appendChild(row);
+    try { await window.loopUpload(f, row, { purpose: 'Loop', title: '@Model.Name.Replace("'", "")', replaceId: @Model.Id }); setTimeout(() => location.reload(), 1500); }
+    catch (e) { row.textContent = e.message; row.className = 'small text-danger'; }
+});
+</script>
+}
