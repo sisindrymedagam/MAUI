@@ -282,6 +282,8 @@ public class AddChildScreen : ParentScreen
     private readonly AgeCards _ages = new(Age.Middle);
     private bool _busy;
 
+    public override bool ShowTabs => false;   // setup must be finished, not skipped
+
     public AddChildScreen()
     {
         VerticalStackLayout top = new() { Spacing = 14, Children =

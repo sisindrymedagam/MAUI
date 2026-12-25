@@ -105,6 +105,23 @@ public class SettingsScreen : SettingsPage
 {
     private readonly VerticalStackLayout _list = new() { Spacing = 0 };
     private readonly Label _status = UI.Text("", 15, Theme.ParentQuiet);
+    private readonly Label _signedIn = UI.Text("", 15, Theme.ParentQuiet).With(l => l.Margin = new Thickness(0, 24, 0, 0));
+
+    // The page is built once. Showing Settings again only refills it, so no view is ever moved between two parents.
+    public SettingsScreen()
+    {
+        VerticalStackLayout top = new() { Spacing = 14, Children =
+        {
+            Title("Settings"),
+            new Border { Content = _list, StrokeThickness = 0, BackgroundColor = Colors.White, StrokeShape = new RoundRectangle { CornerRadius = 12 } },
+            _status,
+            _signedIn,
+        } };
+        Grid buttons = new() { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) } };
+        buttons.Add(UI.Quiet("Sign out", Theme.ParentMuted, Theme.ParentText, async () => await Host.PushAsync(new SignOutScreen())), 0, 0);
+        buttons.Add(UI.Outline("Full reset", Theme.Destructive, Theme.Destructive, async () => await Host.PushAsync(new FullResetScreen()), 48), 1, 0);
+        Content = Page(top, buttons);
+    }
 
     public override async Task OnShownAsync()
     {
@@ -131,18 +148,7 @@ public class SettingsScreen : SettingsPage
             _list.Children.Add(Line());
             _list.Children.Add(Row("Sign in again", Messages.SessionExpired, async () => await Host.PushAsync(new SignInScreen(again: true))));
         }
-
-        VerticalStackLayout top = new() { Spacing = 14, Children =
-        {
-            Title("Settings"),
-            new Border { Content = _list, StrokeThickness = 0, BackgroundColor = Colors.White, StrokeShape = new RoundRectangle { CornerRadius = 12 } },
-            _status,
-            UI.Text($"Signed in as {session.Email}", 15, Theme.ParentQuiet).With(l => l.Margin = new Thickness(0, 24, 0, 0)),
-        } };
-        Grid buttons = new() { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) } };
-        buttons.Add(UI.Quiet("Sign out", Theme.ParentMuted, Theme.ParentText, async () => await Host.PushAsync(new SignOutScreen())), 0, 0);
-        buttons.Add(UI.Outline("Full reset", Theme.Destructive, Theme.Destructive, async () => await Host.PushAsync(new FullResetScreen()), 48), 1, 0);
-        Content = Page(top, buttons);
+        _signedIn.Text = $"Signed in as {session.Email}";
     }
 
     private static BoxView Line() => new() { HeightRequest = 1, BackgroundColor = Theme.ParentLine };

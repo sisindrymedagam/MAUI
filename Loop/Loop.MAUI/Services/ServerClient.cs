@@ -21,7 +21,15 @@ public record ApiResult<T>(Outcome Outcome, T? Value = default)
 public class ServerClient(ISecureStorageService secure)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+#if DEBUG
+    // Debug builds only: trust the local dev certificate, and only for the emulator's host-loopback address
+    private readonly HttpClient _http = new(new HttpClientHandler
+    {
+        ServerCertificateCustomValidationCallback = (req, _, _, errors) => errors == System.Net.Security.SslPolicyErrors.None || req.RequestUri?.Host == "10.0.2.2"
+    }) { Timeout = TimeSpan.FromSeconds(30) };
+#else
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
+#endif
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
     public string? Address => Prefs.Get(Keys.ServerAddress);
