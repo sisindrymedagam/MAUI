@@ -1,4 +1,6 @@
 using Loop.Web.Data;
+using Loop.Web.Entities;
+using Loop.Web.Services;
 using Loop.Web.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -40,7 +42,7 @@ public class SyncController(ApplicationDbContext context, IConfiguration configu
         SyncDto<ShortsListDto> syncViewModel = new()
         {
             ServerSyncTime = serverTime,
-            Updates = await context.Shorts.Where(s => s.FileKey != null && (since == null || s.CreatedOn > since)).AsNoTracking()
+            Updates = await context.Shorts.Where(s => s.FamilyId == User.FamilyId() && s.Purpose == "Loop" && s.Status == VideoStatus.Ready && s.FileKey != null && (since == null || s.CreatedOn > since)).AsNoTracking()
             .Select(s => new ShortsListDto
             {
                 Id = s.Id,
@@ -49,7 +51,7 @@ public class SyncController(ApplicationDbContext context, IConfiguration configu
                 Size = s.Size,
                 URL = baseUrl + "/media/" + s.Id
             }).ToListAsync(),
-            Deletes = await context.DeletedContents.Where(s => since == null || s.DeletedOn > since)
+            Deletes = await context.DeletedContents.Where(s => s.FamilyId == User.FamilyId() && s.Type == Enums.ContentTypeEnum.Short && (since == null || s.DeletedOn > since))
             .Select(s => s.DeletedContentId).ToListAsync()
         };
 

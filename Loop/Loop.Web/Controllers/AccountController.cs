@@ -116,8 +116,16 @@ public class AccountController(ApplicationDbContext context, IConfiguration conf
         }
         if (!ModelState.IsValid) return View(model);
 
+        Family? family = await context.Families.OrderBy(f => f.Id).FirstOrDefaultAsync();
+        if (family == null)
+        {
+            family = new Family();
+            context.Families.Add(family);
+            await context.SaveChangesAsync();
+        }
         context.Users.Add(new User
         {
+            FamilyId = family.Id,
             Name = model.Name.Trim(),
             Email = model.Email.Trim().ToLowerInvariant(),
             Password = BCrypt.Net.BCrypt.HashPassword(model.Password),
@@ -133,6 +141,31 @@ public class AccountController(ApplicationDbContext context, IConfiguration conf
         {
             return NotFound();
         }
+        // The server now has a family, so the starter lessons can be installed
+        await HttpContext.RequestServices.GetRequiredService<StarterPack>().InstallAsync();
+        return RedirectToAction(nameof(Login));
+    }
+
+    [HttpGet]
+    [Authorize]
+    public IActionResult ChangePassword() => View(new ChangePasswordV());
+
+    /// <summary>Changing the password ends every session: the portal and every phone.</summary>
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePassword(ChangePasswordV model)
+    {
+        User? user = await context.Users.FindAsync(User.UserId());
+        if (user == null) return NotFound();
+        if (!BCrypt.Net.BCrypt.Verify(model.Current ?? "", user.Password))
+            ModelState.AddModelError(nameof(model.Current), "That isn't your current password.");
+        if ((model.New ?? "").Length < 10)
+            ModelState.AddModelError(nameof(model.New), "Use at least 10 characters.");
+        if (!ModelState.IsValid) return View(model);
+
+        await PasswordChange.ApplyAsync(context, user, model.New!);
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction(nameof(Login));
     }
 
@@ -147,11 +180,13 @@ public class AccountController(ApplicationDbContext context, IConfiguration conf
     private Task<User?> FindUserAsync(string email) =>
         context.Users.FirstOrDefaultAsync(u => u.Email == email);
 
-    private static List<Claim> Claims(User user) =>
-    [
-        new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-        new(ClaimTypes.Name, user.Name),
-        new(ClaimTypes.Email, user.Email),
-        new(ClaimTypes.Role, user.Role)
-    ];
+    private static List<Claim> Claims(User user) => TokenService.UserClaims(user);
+}
+
+public class ChangePasswordV
+{
+    [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Password)]
+    public string? Current { get; set; }
+    [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Password)]
+    public string? New { get; set; }
 }

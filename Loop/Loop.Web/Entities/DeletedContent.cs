@@ -1,4 +1,4 @@
-﻿using Loop.Web.Enums;
+using Loop.Web.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace Loop.Web.Entities;
@@ -13,6 +13,10 @@ public class DeletedContent
 
     [Required]
     public int DeletedContentId { get; set; }
+
+    public int FamilyId { get; set; }
+
+    public long ChangeNumber { get; set; }
 
     public DateTime DeletedOn { get; set; }
 

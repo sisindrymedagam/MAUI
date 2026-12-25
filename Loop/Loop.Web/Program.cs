@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Loop.Web.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
 
@@ -27,37 +28,79 @@ builder.Services.AddAuthentication("Cookies")
         options.LoginPath = "/Account/Login";
         options.LogoutPath = "/Account/Logout";
         options.AccessDeniedPath = "/Account/AccessDenied";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        // A changed password or a removed user ends the portal session too
+        options.Events.OnValidatePrincipal = async ctx =>
+        {
+            ApplicationDbContext db = ctx.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
+            string? stamp = ctx.Principal?.FindFirst("stamp")?.Value;
+            int id = ctx.Principal?.UserId() ?? 0;
+            Loop.Web.Entities.User? user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
+            if (user == null || stamp == null || user.SecurityStamp != stamp)
+            {
+                ctx.RejectPrincipal();
+                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     }).AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
     {
-        options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
-        {
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key not found."))),
-            ValidateIssuer = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? throw new InvalidOperationException("Jwt:Issuer not found."),
-            ValidateAudience = true,
-            ValidAudience = builder.Configuration["Jwt:Audience"] ?? throw new InvalidOperationException("Jwt:Audience not found."),
-        };
-        // Revoke tokens of deleted users
+        // Reject tokens of deleted users, changed passwords and signed-out phones
         options.Events = new JwtBearerEvents
         {
             OnTokenValidated = async ctx =>
             {
-                string? idStr = ctx.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                 ApplicationDbContext db = ctx.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
-                if (!int.TryParse(idStr, out int id) || !await db.Users.AnyAsync(u => u.Id == id))
+                int id = ctx.Principal?.UserId() ?? 0;
+                string? stamp = ctx.Principal?.FindFirst("stamp")?.Value;
+                Loop.Web.Entities.User? user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
+                if (user == null)
                 {
                     ctx.Fail("User no longer exists.");
+                    return;
+                }
+                // Tokens from before families existed carry no stamp; they stop working at the next sign-in
+                if (stamp == null || stamp != user.SecurityStamp)
+                {
+                    ctx.Fail("Signed out.");
+                    return;
+                }
+                // A phone that was signed out from the portal stops at once, not when its token expires
+                int deviceId = ctx.Principal?.DeviceId() ?? 0;
+                if (deviceId != 0 && !await db.Devices.AnyAsync(d => d.Id == deviceId && d.RevokedOn == null))
+                {
+                    ctx.Fail("Phone signed out.");
                 }
             }
         };
     });
 
+// Read the signing settings when the first token is checked, from configuration and the environment, never from code
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<IConfiguration>((options, cfg) =>
+{
+    options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+    {
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.FromMinutes(1),
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(cfg["Jwt:Key"] ?? "")),
+        ValidateIssuer = true,
+        ValidIssuer = cfg["Jwt:Issuer"],
+        ValidateAudience = true,
+        ValidAudience = cfg["Jwt:Audience"],
+    };
+});
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<VideoStorage>();
 builder.Services.AddSingleton<LoginThrottle>();
+builder.Services.AddSingleton<Limits>();
+builder.Services.AddSingleton<TokenService>();
+builder.Services.AddScoped<SyncBuilder>();
+builder.Services.AddSingleton<IVideoConverter, FfmpegConverter>();
+builder.Services.AddHostedService<ConversionWorker>();
+builder.Services.AddScoped<StarterPack>();
 
 // Behind Dokploy's proxy the app sees http; trust the proxy's headers so links and cookies use https
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -71,6 +114,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 620L * 1024 * 1024);
 
 WebApplication app = builder.Build();
+
+if ((app.Configuration["Jwt:Key"] ?? "").Length < 32)
+{
+    throw new InvalidOperationException("Jwt:Key must be set (environment variable Jwt__Key) to 32 or more random characters.");
+}
 
 app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();
@@ -88,6 +136,10 @@ using (IServiceScope scope = app.Services.CreateScope())
 }
 
 MoveLegacyUploads(app);
+using (IServiceScope packScope = app.Services.CreateScope())
+{
+    await packScope.ServiceProvider.GetRequiredService<StarterPack>().InstallAsync();
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -129,7 +181,7 @@ static void MoveLegacyUploads(WebApplication app)
     VideoStorage storage = scope.ServiceProvider.GetRequiredService<VideoStorage>();
     string legacy = Path.Combine(app.Environment.WebRootPath ?? "", app.Configuration["FileUpload:FolderPath"] ?? "uploads");
 
-    foreach (Loop.Web.Entities.Short video in db.Shorts.Where(s => s.FileKey == null).ToList())
+    foreach (Loop.Web.Entities.Short video in db.Shorts.Where(s => s.FileKey == null && s.Status == Loop.Web.Entities.VideoStatus.Ready).ToList())
     {
         string name = Path.GetFileName(Uri.TryCreate(video.URL, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : video.URL);
         string source = Path.Combine(legacy, name);

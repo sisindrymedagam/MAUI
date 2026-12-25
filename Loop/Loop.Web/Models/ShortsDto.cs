@@ -13,13 +13,6 @@ public class ShortDetailsDto : ShortsListDto
     public string? UpdatedBy { get; set; }
 }
 
-public class CreateShortDto
-{
-    [Display(Name = "Video Files")]
-    [Required(ErrorMessage = "Please upload at least one video file.")]
-    public IFormFile[] Files { get; set; } = Array.Empty<IFormFile>();
-}
-
 public class ShortsListDto
 {
     public int Id { get; set; }
@@ -33,6 +26,12 @@ public class ShortsListDto
     public long? Size { get; set; }
 
     public string? URL { get; set; }
+
+    public string? Status { get; set; }
+
+    public string? Reason { get; set; }
+
+    public int Seconds { get; set; }
 
     // Returns the size in megabytes (MB), rounded to 1 decimal place, with " MB" appended, or null if Size is null
     public string? SizeInMB => Size.HasValue ? $"{Math.Round((double)Size.Value / (1024 * 1024), 1)} MB" : null;

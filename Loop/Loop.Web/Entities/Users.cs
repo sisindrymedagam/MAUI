@@ -16,6 +16,12 @@ public class User
     [Required]
     public string Password { get; set; } = string.Empty;
 
+    public int FamilyId { get; set; }
+
+    /// <summary>Changes when the password changes; every older session stops working.</summary>
+    [Required]
+    public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
+
     [Required]
     public string Role { get; set; } = Roles.Parent;
 
