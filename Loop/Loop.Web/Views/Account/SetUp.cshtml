@@ -1,1 +1,29 @@
- 
+@model Loop.Web.Models.RegisterDto
+@{
+    Layout = "~/Views/Shared/_LoginLayout.cshtml";
+    ViewData["Title"] = "Set up";
+}
+
+<h2>Set up Loop</h2>
+<p class="text-muted">Create the Owner account. This page works once.</p>
+
+<form asp-action="Setup" method="post">
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label">Your name</label>
+        <input class="form-control" asp-for="Name" autocomplete="name" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label">Email</label>
+        <input class="form-control" asp-for="Email" autocomplete="username" />
+        <span asp-validation-for="Email" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Password" class="form-label">Password (10 characters or more)</label>
+        <input class="form-control" asp-for="Password" autocomplete="new-password" />
+        <span asp-validation-for="Password" class="text-danger"></span>
+    </div>
+    <div class="d-grid gap-2">
+        <button class="btn btn-primary" type="submit">Create Owner</button>
+    </div>
+</form>

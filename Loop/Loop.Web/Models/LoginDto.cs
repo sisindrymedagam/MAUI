@@ -24,7 +24,7 @@ public class RegisterDto
 
     [Required(ErrorMessage = "Password is required.", AllowEmptyStrings = false)]
     [DataType(DataType.Password)]
-    [MinLength(6, ErrorMessage = "Password must be at least 6 characters.")]
+    [MinLength(10, ErrorMessage = "Password must be at least 10 characters.")]
     public string Password { get; set; } = string.Empty;
 }
 

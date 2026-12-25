@@ -15,6 +15,9 @@ public class Short
 
     public long Size { get; set; }
 
+    /// <summary>Random file name inside the private storage folder.</summary>
+    public string? FileKey { get; set; }
+
     [Required]
     public string URL { get; set; } = string.Empty;
 

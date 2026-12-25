@@ -9,7 +9,7 @@ using P.Pager;
 
 namespace Loop.Web.Controllers;
 
-[Authorize]
+[Authorize(Roles = Roles.Owner)]
 public class UserController(ApplicationDbContext context) : Controller
 {
     public async Task<IActionResult> Index(int page = 1, int pageSize = 10)
@@ -54,8 +54,9 @@ public class UserController(ApplicationDbContext context) : Controller
             Name = register.Name,
             Email = register.Email,
             Password = BCrypt.Net.BCrypt.HashPassword(register.Password),
+            Role = Roles.Parent,
             CreatedOn = DateTime.UtcNow,
-            CreatedBy = "System"
+            CreatedBy = User.Identity?.Name
         };
 
         context.Users.Add(user);

@@ -1,4 +1,4 @@
-﻿using Loop.Web.Entities;
+using Loop.Web.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Loop.Web.Data;
@@ -14,25 +14,5 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        // Seed a default user (password is hashed for demo: "Password123!")
-        modelBuilder.Entity<User>().HasData(new User
-        {
-            Id = 1,
-            Name = "Default Admin",
-            Email = "admin@Loop.com",
-            Password = "$2a$11$p2ycaovI53KAt6CRNJmlVuCz8c8iEwhNUcaGrIspZ1gGNhPHBBiR2", // BCrypt hash for "Password123!"
-            CreatedOn = new DateTime(2025, 01, 01),
-            CreatedBy = "Seed"
-        });
-
-        modelBuilder.Entity<User>().HasData(new User
-        {
-            Id = 2,
-            Name = "Ashrita",
-            Email = "sweety@loop.com",
-            Password = "$2a$11$p2ycaovI53KAt6CRNJmlVuCz8c8iEwhNUcaGrIspZ1gGNhPHBBiR2", // BCrypt hash for "Password123!"
-            CreatedOn = new DateTime(2025, 01, 01),
-            CreatedBy = "Seed"
-        });
     }
 }

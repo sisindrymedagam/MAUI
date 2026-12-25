@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Loop.Web.Entities;
 
@@ -15,6 +15,9 @@ public class User
 
     [Required]
     public string Password { get; set; } = string.Empty;
+
+    [Required]
+    public string Role { get; set; } = Roles.Parent;
 
     public DateTime CreatedOn { get; set; }
 
