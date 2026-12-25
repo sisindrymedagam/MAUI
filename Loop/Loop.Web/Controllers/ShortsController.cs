@@ -12,7 +12,7 @@ namespace Loop.Web.Controllers;
 
 /// <summary>The "Loop videos" portal page: upload, conversion status, who sees each video.</summary>
 [Authorize]
-public class ShortsController(ApplicationDbContext context, VideoStorage storage) : Controller
+public class ShortsController(ApplicationDbContext context, VideoStorage storage, IVideoStore store) : Controller
 {
     public async Task<IActionResult> Index(int page = 1, int pageSize = 10)
     {
@@ -68,7 +68,7 @@ public class ShortsController(ApplicationDbContext context, VideoStorage storage
             TempData["Error"] = "That video is a lesson step. Remove it from the lesson first.";
             return RedirectToAction(nameof(Details), new { id });
         }
-        storage.Delete(s.FileKey);
+        await store.DeleteAsync(s.FileKey);
         if (s.SourceKey != null) storage.Delete(Path.Combine("incoming", Path.GetFileName(s.SourceKey)));
         context.LoopVideoChildren.RemoveRange(context.LoopVideoChildren.Where(x => x.ShortId == id));
         context.Shorts.Remove(s);

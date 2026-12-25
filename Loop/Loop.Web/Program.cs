@@ -93,7 +93,12 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 });
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<VideoStorage>();
+builder.Services.AddSingleton<VideoStorage>();   // local work folder for uploads and conversion
+// Finished videos: Storage:Provider = FileSystem (default) or AzureBlob
+if (string.Equals(builder.Configuration["Storage:Provider"], "AzureBlob", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddSingleton<IVideoStore, AzureBlobVideoStore>();
+else
+    builder.Services.AddSingleton<IVideoStore, FileVideoStore>();
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSingleton<Limits>();
 builder.Services.AddSingleton<TokenService>();
@@ -186,7 +191,7 @@ static void MoveLegacyUploads(WebApplication app)
         string name = Path.GetFileName(Uri.TryCreate(video.URL, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : video.URL);
         string source = Path.Combine(legacy, name);
         if (name.Length == 0 || !File.Exists(source)) continue;
-        File.Move(source, Path.Combine(storage.Root, name), overwrite: false);
+        scope.ServiceProvider.GetRequiredService<IVideoStore>().PutAsync(name, source).GetAwaiter().GetResult();
         video.FileKey = name;
         video.URL = "private";
     }

@@ -13,6 +13,10 @@ services:
       Jwt__Key: ${JWT_KEY:?set JWT_KEY (32+ random characters)}
       Jwt__Issuer: ${JWT_ISSUER:-loop}
       Jwt__Audience: ${JWT_AUDIENCE:-loop}
+      # FileSystem (default, the loop-videos volume) or AzureBlob
+      Storage__Provider: ${STORAGE_PROVIDER:-FileSystem}
+      Storage__AzureBlob__ConnectionString: ${AZURE_BLOB_CONNECTION_STRING:-}
+      Storage__AzureBlob__Container: ${AZURE_BLOB_CONTAINER:-loop-videos}
       FileUpload__ServerBaseUrl: ${PUBLIC_URL:-}
     volumes:
       - loop-videos:/data/videos   # private video files

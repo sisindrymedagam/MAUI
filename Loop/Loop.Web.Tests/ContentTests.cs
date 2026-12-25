@@ -330,3 +330,13 @@ public class ContentTests
         });
     }
 }
+
+public class StorageProviderTests
+{
+    [Fact]
+    public void Azure_provider_without_a_connection_string_refuses_to_start()
+    {
+        Microsoft.Extensions.Configuration.IConfiguration config = Microsoft.Extensions.Configuration.MemoryConfigurationBuilderExtensions.AddInMemoryCollection(new Microsoft.Extensions.Configuration.ConfigurationBuilder(), new Dictionary<string, string?>()).Build();
+        Assert.Throws<InvalidOperationException>(() => { _ = new Loop.Web.Services.AzureBlobVideoStore(config); });
+    }
+}

@@ -96,6 +96,7 @@ public static class ConversionRunner
     {
         ApplicationDbContext db = sp.GetRequiredService<ApplicationDbContext>();
         VideoStorage storage = sp.GetRequiredService<VideoStorage>();
+        IVideoStore store = sp.GetRequiredService<IVideoStore>();
         IVideoConverter converter = sp.GetRequiredService<IVideoConverter>();
 
         Short? video = await db.Shorts.Where(s => s.Status == VideoStatus.Converting && s.SourceKey != null).OrderBy(s => s.Id).FirstOrDefaultAsync(ct);
@@ -103,17 +104,23 @@ public static class ConversionRunner
 
         string source = Path.Combine(storage.Incoming, Path.GetFileName(video.SourceKey!));
         string key = Guid.NewGuid().ToString("N") + ".mp4";
-        string output = Path.Combine(storage.Root, key);
+        string output = Path.Combine(storage.Incoming, key + ".out");
 
         ConversionResult result = File.Exists(source)
             ? await converter.ConvertAsync(source, output, video.Purpose == "Step" ? StepMaxSeconds : LoopMaxSeconds, ct)
             : new ConversionResult(false, 0, "The upload went missing.");
 
         string? oldKey = video.FileKey;
+        long size = result.Ok ? new FileInfo(output).Length : 0;
+        if (result.Ok)
+        {
+            try { await store.PutAsync(key, output, ct); }
+            catch (Exception) { result = new ConversionResult(false, 0, "The video could not be saved. Try again."); }
+        }
         if (result.Ok)
         {
             video.FileKey = key;
-            video.Size = new FileInfo(output).Length;
+            video.Size = size;
             video.Seconds = result.Seconds;
             video.Type = "video/mp4";
             video.Status = VideoStatus.Ready;
@@ -130,7 +137,7 @@ public static class ConversionRunner
         if (File.Exists(source)) File.Delete(source);
         video.SourceKey = null;
         await db.SaveChangesAsync(ct);
-        if (result.Ok && oldKey != null) storage.Delete(oldKey);
+        if (result.Ok && oldKey != null) await store.DeleteAsync(oldKey, ct);
 
         await TouchLessonsAsync(db, video.Id, ct);
         return true;

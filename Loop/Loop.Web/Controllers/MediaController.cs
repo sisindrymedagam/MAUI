@@ -11,7 +11,7 @@ namespace Loop.Web.Controllers;
 
 /// <summary>Video downloads. Signed in only (portal cookie or phone token); supports resuming.</summary>
 [Authorize(AuthenticationSchemes = $"{CookieAuthenticationDefaults.AuthenticationScheme},{JwtBearerDefaults.AuthenticationScheme}")]
-public class MediaController(ApplicationDbContext context, VideoStorage storage) : Controller
+public class MediaController(ApplicationDbContext context, IVideoStore store) : Controller
 {
     [HttpGet("/media/{id:int}")]
     public async Task<IActionResult> Get(int id)
@@ -21,11 +21,11 @@ public class MediaController(ApplicationDbContext context, VideoStorage storage)
         Short? video = await context.Shorts.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id && s.Status == VideoStatus.Ready &&
             (s.FamilyId == fid || context.LessonSteps.Any(st => st.ShortId == s.Id &&
                 context.Lessons.Any(l => l.Id == st.LessonId && l.FamilyId == null))));
-        string? path = storage.PathFor(video?.FileKey);
-        if (video == null || path == null || !System.IO.File.Exists(path))
+        Stream? stream = video == null ? null : await store.OpenAsync(video.FileKey, HttpContext.RequestAborted);
+        if (stream == null)
         {
             return NotFound();
         }
-        return PhysicalFile(path, "video/mp4", enableRangeProcessing: true);
+        return File(stream, "video/mp4", enableRangeProcessing: true);
     }
 }
