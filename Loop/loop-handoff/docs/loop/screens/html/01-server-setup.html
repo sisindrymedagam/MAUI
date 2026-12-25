@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Server setup</title>
+<script src="preview.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Open Sans';font-weight:400;src:url(fonts/OpenSans-Regular.ttf)}@font-face{font-family:'Open Sans';font-weight:600 700;src:url(fonts/OpenSans-Semibold.ttf)}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#DDE3E2}
+a{color:#0E6B66}a:hover{color:#0E6B66}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #0E6B66;outline-offset:3px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: 'Open Sans', sans-serif; background: #F1F5F4; color: #12262B; padding: 56px 24px 32px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px"><div style="font-size: 14px; font-weight: 600; color: #0E6B66">Step 1 of 4</div><h1 style="margin: 0; font-size: 30px; line-height: 1.2; font-weight: 700">Connect to your server</h1><div style="font-size: 16px; line-height: 1.5; color: #48605F">Enter the address where you host Loop. You only do this once on each phone.</div></div><div style="display: flex; flex-direction: column; gap: 8px"><label for="url" style="font-size: 14px; font-weight: 600">Server address</label><input id="url" type="url" value="{{ url }}" onChange="{{ edit }}" placeholder="https://loop.example.com" autocapitalize="none" spellcheck="false" style="height: 52px; box-sizing: border-box; width: 100%; padding: 0 16px; border: 1.5px solid #6F8587; border-radius: 12px; background: #FFFFFF; color: #12262B; font: 400 16px 'Open Sans', sans-serif"></div><button onClick="{{ test }}" style="cursor: pointer; height: 48px; border: 1.5px solid #0E6B66; border-radius: 12px; background: transparent; color: #0E6B66; font: 600 16px 'Open Sans', sans-serif">Test connection</button><sc-if value="{{ ok }}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 12px; align-items: flex-start; background: #DCEFE4; border-radius: 12px; padding: 16px"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" style="flex: none"><circle cx="11" cy="11" r="11" fill="#1E6B45"/><path d="M6 11.5 L9.5 15 L16 7.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div style="font-size: 15px; line-height: 1.45">Loop server found. The connection is secure.</div></div></sc-if><sc-if value="{{ bad }}" hint-placeholder-val="{{ false }}"><div role="alert" style="background: #F8E3DF; color: #7E2018; border-radius: 12px; padding: 16px; font-size: 15px; line-height: 1.45">{{ error }}</div></sc-if><div style="flex: 1"></div><sc-if value="{{ ok }}" hint-placeholder-val="{{ false }}"><a href="02-sign-in.html" style="display: flex; align-items: center; justify-content: center; height: 52px; box-sizing: border-box; border-radius: 12px; background: #0E6B66; color: #FFFFFF; font-size: 16px; font-weight: 600; text-decoration: none; ">Continue</a></sc-if><sc-if value="{{ notOk }}" hint-placeholder-val="{{ true }}"><button disabled="{{ true }}" style="height: 52px; border: 0; border-radius: 12px; background: #DDE6E4; color: #48605F; font: 600 16px 'Open Sans', sans-serif">Continue</button></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.saved = ''; this.state = { url: this.saved, ok: false, error: '' }; }
+test() { let u = this.state.url.trim().replace(/\/+$/, ''); // Preview: checks the address format only
+if (!u) return this.setState({ ok: false, error: 'Enter your server address first.' });
+if (/^http:/i.test(u)) return this.setState({ ok: false, error: 'The address must start with https:// to keep your sign-in safe.' });
+if (!/^https:/i.test(u)) u = 'https://' + u;
+if (!/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/i.test(u)) return this.setState({ ok: false, error: 'No Loop server at that address. Check the spelling.' });
+if (this.saved && u.toLowerCase() === this.saved) return this.setState({ url: u, ok: false, error: 'That’s the server you already use.' });
+this.setState({ url: u, ok: true, error: '' }); }
+renderVals() { const s = this.state; return { url: s.url, ok: s.ok, notOk: !s.ok, bad: !!s.error, error: s.error, edit: (e) => this.setState({ url: e.target.value, ok: false, error: '' }), test: () => this.test() }; }
+}
+</script>
+</body>
+</html>

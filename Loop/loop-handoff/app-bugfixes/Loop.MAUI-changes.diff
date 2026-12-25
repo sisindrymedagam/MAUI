@@ -1,0 +1,914 @@
+diff -ru --strip-trailing-cr loop_src/App.xaml.cs loop_fix/App.xaml.cs
+--- loop_src/App.xaml.cs	2026-12-24 16:08:25.484788500 +0000
++++ loop_fix/App.xaml.cs	2026-12-25 12:28:34.254221710 +0000
+@@ -29,9 +29,10 @@
+     {
+         // Run off the UI thread so blocking on the result can never deadlock
+         AuthService? authService = serviceProvider.GetService<AuthService>();
+-        bool loggedIn = authService != null && Task.Run(authService.IsLoggedInAsync).GetAwaiter().GetResult();
++        // An expired token still opens the player, so saved videos work offline
++        bool hasSession = authService != null && Task.Run(authService.HasSessionAsync).GetAwaiter().GetResult();
+ 
+-        Page root = loggedIn ? new MainPage(serviceProvider) : new LoginPage(serviceProvider);
++        Page root = hasSession ? new MainPage(serviceProvider) : new LoginPage(serviceProvider);
+         Window window = new(new NavigationPage(root));
+         window.Destroying += (s, e) => App.StopVideoIfPlaying();
+         window.Deactivated += (s, e) => App.StopVideoIfPlaying();
+diff -ru --strip-trailing-cr loop_src/MainPage.xaml loop_fix/MainPage.xaml
+--- loop_src/MainPage.xaml	2026-12-24 16:08:25.426606000 +0000
++++ loop_fix/MainPage.xaml	2026-12-25 12:28:34.255038972 +0000
+@@ -138,6 +138,21 @@
+                         DragCompleted="OnProgressDragCompleted" />
+             </Grid>
+         </Grid>
++        <!-- Loading, offline and sign-in messages -->
++        <Border VerticalOptions="Center"
++                HorizontalOptions="Center"
++                Margin="32,0"
++                Padding="20,14"
++                BackgroundColor="#CC000000"
++                StrokeThickness="0"
++                InputTransparent="True"
++                IsVisible="{Binding StatusMessage, Converter={StaticResource StringNotEmptyConverter}}">
++            <Label Text="{Binding StatusMessage}"
++                   TextColor="White"
++                   FontSize="16"
++                   HorizontalTextAlignment="Center" />
++        </Border>
++
+         <!-- Attach swipe gestures to Grid (not ContentPage) -->
+         <Grid.GestureRecognizers>
+             <SwipeGestureRecognizer Direction="Up" Swiped="OnSwipedUp" />
+diff -ru --strip-trailing-cr loop_src/MainPage.xaml.cs loop_fix/MainPage.xaml.cs
+--- loop_src/MainPage.xaml.cs	2026-12-24 16:16:32.945589400 +0000
++++ loop_fix/MainPage.xaml.cs	2026-12-25 12:29:26.020351822 +0000
+@@ -1,4 +1,5 @@
+-﻿using Loop.MAUI.Pages;
++﻿using Loop.MAUI.Models;
++using Loop.MAUI.Pages;
+ using Loop.MAUI.ViewModels;
+ 
+ namespace Loop.MAUI;
+@@ -8,6 +9,8 @@
+     private ShortsViewModel? VM => BindingContext as ShortsViewModel;
+     private bool _isPaused = false;
+     private bool _isTransitioning = false;
++    private bool _isOnScreen = false;
++    private int _moveVersion = 0; // goes up when the page is left, to cancel a swipe that is still waiting
+     private double _containerHeight = 0;
+     private bool _isDraggingProgress = false;
+     private readonly IServiceProvider ServiceProvider;
+@@ -35,6 +38,7 @@
+     protected override async void OnAppearing()
+     {
+         base.OnAppearing();
++        _isOnScreen = true;
+ 
+         if (Player != null && Player.Source != null)
+         {
+@@ -48,13 +52,28 @@
+         }
+     }
+ 
++    protected override void OnDisappearing()
++    {
++        _isOnScreen = false;
++        _moveVersion++;
++        base.OnDisappearing();
++    }
++
+     public void StopVideo()
+     {
++        _moveVersion++;
+         PausePlayer();
+     }
+ 
+-    private void OnVideoTapped(object sender, TappedEventArgs e)
++    private async void OnVideoTapped(object sender, TappedEventArgs e)
+     {
++        // Nothing to play: a tap tries again
++        if (VM is not null && VM.CurrentVideo is null)
++        {
++            await VM.LoadOrSyncAsync();
++            return;
++        }
++
+         if (_isPaused)
+         {
+             PlayPlayer();
+@@ -85,69 +104,78 @@
+ 
+     private async Task AnimateAndSwitchAsync(bool next)
+     {
+-        if (VideoContainer == null) return;
++        if (VideoContainer == null || VM is null) return;
+ 
+         _isTransitioning = true;
+-        if (VideoInfoContainer != null)
+-            VideoInfoContainer.InputTransparent = true;
++        int version = _moveVersion;
+ 
+-        double height = _containerHeight > 0 ? _containerHeight : (VideoContainer.Height > 0 ? VideoContainer.Height : RootGrid.Height);
+-        if (height <= 0)
++        try
+         {
+-            // layout not ready; skip animation but still switch
+-            await ExecuteSwitchAsync(next);
+-            if (VideoInfoContainer != null)
+-                VideoInfoContainer.InputTransparent = false;
+-            _isTransitioning = false;
+-            return;
+-        }
+-
+-        //PausePlayer();
++            // Get the video before moving, so the screen is never blank while it downloads
++            ShortsListDto? target = await VM.PrepareMoveAsync(next);
+ 
+-        double outY = next ? -height : height;
+-        double inStartY = next ? height : -height;
++            // Nothing ready, or the page was paused or left while waiting
++            if (target is null) return;
++            if (version != _moveVersion)
++            {
++                VM.StatusMessage = string.Empty;
++                return;
++            }
+ 
+-        var fadeOutTask = VideoContainer.FadeToAsync(0, 150, Easing.CubicIn);
+-        var slideOutTask = VideoContainer.TranslateToAsync(0, outY, 200, Easing.CubicIn);
+-        await Task.WhenAll(fadeOutTask, slideOutTask);
++            if (VideoInfoContainer != null)
++                VideoInfoContainer.InputTransparent = true;
+ 
+-        await ExecuteSwitchAsync(next);
++            double height = _containerHeight > 0 ? _containerHeight : (VideoContainer.Height > 0 ? VideoContainer.Height : RootGrid.Height);
++            if (height <= 0)
++            {
++                // layout not ready; skip animation but still switch
++                VM.Show(target);
++                PlayPlayer();
++                return;
++            }
++
++            double outY = next ? -height : height;
++            double inStartY = next ? height : -height;
++
++            var fadeOutTask = VideoContainer.FadeToAsync(0, 150, Easing.CubicIn);
++            var slideOutTask = VideoContainer.TranslateToAsync(0, outY, 200, Easing.CubicIn);
++            await Task.WhenAll(fadeOutTask, slideOutTask);
+ 
+-        VideoContainer.TranslationY = inStartY;
+-        VideoContainer.Opacity = 0;
++            VM.Show(target);
++            // let UI/layout settle before resuming playback
++            await Task.Yield();
++            if (version == _moveVersion)
++                PlayPlayer();
+ 
+-        var fadeInTask = VideoContainer.FadeToAsync(1, 180, Easing.CubicOut);
+-        var slideInTask = VideoContainer.TranslateToAsync(0, 0, 220, Easing.CubicOut);
+-        await Task.WhenAll(fadeInTask, slideInTask);
++            VideoContainer.TranslationY = inStartY;
++            VideoContainer.Opacity = 0;
+ 
+-        // slight cooldown to avoid rapid re-entry and let layout settle
+-        await Task.Delay(120);
+-        if (VideoInfoContainer != null)
+-            VideoInfoContainer.InputTransparent = false;
+-        _isTransitioning = false;
+-    }
++            var fadeInTask = VideoContainer.FadeToAsync(1, 180, Easing.CubicOut);
++            var slideInTask = VideoContainer.TranslateToAsync(0, 0, 220, Easing.CubicOut);
++            await Task.WhenAll(fadeInTask, slideInTask);
+ 
+-    private async Task ExecuteSwitchAsync(bool next)
+-    {
+-        try
++            // slight cooldown to avoid rapid re-entry and let layout settle
++            await Task.Delay(120);
++        }
++        catch (Exception ex)
+         {
+-            if (next)
+-                await (VM?.NextCommand?.ExecuteAsync(null) ?? Task.CompletedTask);
+-            else
+-                await (VM?.PreviousCommand?.ExecuteAsync(null) ?? Task.CompletedTask);
+-            // let UI/layout settle before resuming playback
+-            await Task.Yield();
+-            PlayPlayer();
++            // Never leave the video off screen or the page locked
++            System.Diagnostics.Debug.WriteLine($"Switch failed: {ex.Message}");
++            VideoContainer.TranslationY = 0;
++            VideoContainer.Opacity = 1;
+         }
+-        catch
++        finally
+         {
+-            // ignore and continue to avoid crashing on gesture spam
++            if (VideoInfoContainer != null)
++                VideoInfoContainer.InputTransparent = false;
++            _isTransitioning = false;
+         }
+     }
+ 
+     private void PausePlayer()
+     {
+-        if (Player != null)
++        // With no video loaded there is nothing to pause, and the play icon would stay on screen
++        if (Player?.Source != null)
+         {
+             Player.Pause();
+             PlayOverlay.IsVisible = true;
+@@ -183,6 +211,13 @@
+ 
+     private void OnMediaOpened(object? sender, EventArgs e)
+     {
++        // A download finished while Settings was open: don't play behind it
++        if (!_isOnScreen)
++        {
++            MainThread.BeginInvokeOnMainThread(PausePlayer);
++            return;
++        }
++
+         UpdateProgressFromPlayer();
+     }
+ 
+diff -ru --strip-trailing-cr loop_src/Services/ApiService.cs loop_fix/Services/ApiService.cs
+--- loop_src/Services/ApiService.cs	2026-12-24 16:08:08.558916400 +0000
++++ loop_fix/Services/ApiService.cs	2026-12-25 12:28:34.253938285 +0000
+@@ -30,9 +30,12 @@
+ 
+     private void HandleUnauthorized()
+     {
+-        // Session expired / token rejected: clear session and route to login
+-        SecureStorage.RemoveAll();
+-        Preferences.Clear();
++        // Token rejected by the server: drop the token and route to login.
++        // The email stays so that LoginAsync can tell whether a different account signs in.
++        SecureStorage.Remove(Constants.TokenName);
++        SecureStorage.Remove(Constants.TokenExpirationName);
++        Preferences.Remove(Constants.TokenName);
++        Preferences.Remove(Constants.TokenExpirationName);
+ 
+         MainThread.BeginInvokeOnMainThread(() =>
+         {
+@@ -71,7 +74,7 @@
+             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                 HandleUnauthorized();
+ 
+-            throw new HttpRequestException($"{(int)response.StatusCode} {response.ReasonPhrase}: {body}");
++            throw new HttpRequestException($"{(int)response.StatusCode} {response.ReasonPhrase}: {body}", null, response.StatusCode);
+         }
+ 
+         return JsonSerializer.Deserialize<T>(body, JsonOptions)!;
+diff -ru --strip-trailing-cr loop_src/Services/AuthService.cs loop_fix/Services/AuthService.cs
+--- loop_src/Services/AuthService.cs	2026-12-24 16:08:08.654706100 +0000
++++ loop_fix/Services/AuthService.cs	2026-12-25 12:28:34.254125574 +0000
+@@ -1,4 +1,5 @@
+ using Loop.MAUI.Models;
++using System.Globalization;
+ 
+ namespace Loop.MAUI.Services;
+ 
+@@ -19,6 +20,23 @@
+         _validationService = validationService;
+     }
+ 
++    /// <summary>
++    /// True if someone has signed in on this phone, even if the token has since expired.
++    /// Saved videos stay playable; a valid token is only needed to sync.
++    /// </summary>
++    public async Task<bool> HasSessionAsync()
++    {
++        try
++        {
++            return !string.IsNullOrWhiteSpace(await _secureStorage.GetAsync(Constants.TokenName).ConfigureAwait(false));
++        }
++        catch
++        {
++            return false;
++        }
++    }
++
++    /// <summary>True if the saved token can still be used to sync. Never deletes anything.</summary>
+     public async Task<bool> IsLoggedInAsync()
+     {
+         try
+@@ -29,18 +47,7 @@
+             if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(expirationStr))
+                 return false;
+ 
+-            if (!DateTime.TryParse(expirationStr, out DateTime expiration))
+-                return false;
+-
+-            bool isValid = !string.IsNullOrWhiteSpace(token) && expiration > DateTime.UtcNow;
+-            
+-            // If token is expired, clean it up
+-            if (!isValid)
+-            {
+-                await LogoutAsync().ConfigureAwait(false);
+-            }
+-            
+-            return isValid;
++            return TryParseUtc(expirationStr, out DateTime expirationUtc) && expirationUtc > DateTime.UtcNow;
+         }
+         catch
+         {
+@@ -48,6 +55,19 @@
+         }
+     }
+ 
++    /// <summary>Reads a round-trip ("O") date as UTC. A date with no time zone is taken to be UTC.</summary>
++    private static bool TryParseUtc(string value, out DateTime utc)
++    {
++        utc = default;
++        if (!DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime parsed))
++            return false;
++
++        utc = parsed.Kind == DateTimeKind.Unspecified
++            ? DateTime.SpecifyKind(parsed, DateTimeKind.Utc)
++            : parsed.ToUniversalTime();
++        return true;
++    }
++
+     public async Task<AuthResponse> LoginAsync(string email, string password)
+     {
+         // Validate inputs
+@@ -59,11 +79,17 @@
+         if (!passwordValidation.IsValid)
+             throw new ArgumentException(passwordValidation.ErrorMessage, nameof(password));
+ 
++        // Outside the try: a wrong password or no internet must not remove the existing session
++        string url = "https://loop.coderons.com/account/token";
++        var response = await _api.PostAsync<AuthResponse>(url, new { Email = email, Password = password }).ConfigureAwait(false);
++
++        // Don't show one account's videos to another
++        string? previousEmail = await GetCurrentUserEmailAsync().ConfigureAwait(false);
++        if (!string.Equals(previousEmail, email, StringComparison.OrdinalIgnoreCase))
++            await ClearLibraryAsync().ConfigureAwait(false);
++
+         try
+         {
+-            string url = "https://loop.coderons.com/account/token";
+-            var response = await _api.PostAsync<AuthResponse>(url, new { Email = email, Password = password }).ConfigureAwait(false);
+-
+             // Store credentials securely
+             await _secureStorage.SetAsync(Constants.TokenName, response.Token).ConfigureAwait(false);
+             await _secureStorage.SetAsync(Constants.TokenExpirationName, response.Expiration.ToString("O")).ConfigureAwait(false);
+@@ -81,6 +107,14 @@
+         }
+     }
+ 
++    private async Task ClearLibraryAsync()
++    {
++        await _db.DeleteAllShortsAsync().ConfigureAwait(false);
++        _cache.ClearCache();
++        Preferences.Remove(Constants.CurrentVideoIndexName);
++        Preferences.Remove(Constants.CurrentVideoIdName);
++    }
++
+     public async Task LogoutAsync()
+     {
+         try
+diff -ru --strip-trailing-cr loop_src/Services/MediaCacheService.cs loop_fix/Services/MediaCacheService.cs
+--- loop_src/Services/MediaCacheService.cs	2026-12-24 16:08:08.590924400 +0000
++++ loop_fix/Services/MediaCacheService.cs	2026-12-25 12:28:34.254490497 +0000
+@@ -4,7 +4,12 @@
+ 
+ public class MediaCacheService
+ {
+-    private readonly HttpClient _httpClient = new();
++    public const long MaxCacheBytes = 500L * 1024 * 1024;
++
++    // A download may take as long as it needs, but not go this long without receiving data
++    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(30);
++
++    private readonly HttpClient _httpClient = new() { Timeout = Timeout.InfiniteTimeSpan };
+     private readonly ConcurrentDictionary<int, Lazy<Task<string>>> _inflight = new();
+ 
+     private static string CacheDir
+@@ -26,6 +31,28 @@
+         return Path.Combine(CacheDir, $"{id}{ext}");
+     }
+ 
++    /// <summary>Returns the saved file's path, or null if this video isn't on the phone.</summary>
++    public string? GetCachedPath(int id, string url)
++    {
++        string localPath = GetCachePath(id, url);
++        return File.Exists(localPath) ? localPath : null;
++    }
++
++    public long GetCacheSizeBytes()
++    {
++        return new DirectoryInfo(CacheDir).GetFiles().Sum(f => f.Length);
++    }
++
++    /// <summary>
++    /// Downloads the video again and replaces the saved copy only once the new one is complete.
++    /// If the download fails, the old copy is untouched.
++    /// </summary>
++    public Task<string> RefreshAsync(int id, string url)
++    {
++        string localPath = GetCachePath(id, url);
++        return _inflight.GetOrAdd(id, _ => new Lazy<Task<string>>(() => DownloadAsync(id, url, localPath, overwrite: true))).Value;
++    }
++
+     /// <summary>
+     /// Returns cached file if available, otherwise downloads and caches it.
+     /// Concurrent requests for the same video share a single download.
+@@ -40,20 +67,28 @@
+         return lazy.Value;
+     }
+ 
+-    private async Task<string> DownloadAsync(int id, string url, string localPath)
++    private async Task<string> DownloadAsync(int id, string url, string localPath, bool overwrite = false)
+     {
+         string tempPath = localPath + ".tmp";
+         try
+         {
+-            if (File.Exists(localPath))
++            if (!overwrite && File.Exists(localPath))
+                 return localPath;
+ 
+-            using (HttpResponseMessage response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
++            using CancellationTokenSource stall = new(StallTimeout);
++            using (HttpResponseMessage response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false))
+             {
+                 response.EnsureSuccessStatusCode();
+-                await using Stream stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
++                await using Stream stream = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
+                 await using FileStream fileStream = File.Create(tempPath);
+-                await stream.CopyToAsync(fileStream).ConfigureAwait(false);
++
++                byte[] buffer = new byte[81920];
++                int read;
++                while ((read = await stream.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0)
++                {
++                    await fileStream.WriteAsync(buffer.AsMemory(0, read)).ConfigureAwait(false);
++                    stall.CancelAfter(StallTimeout); // data arrived, restart the clock
++                }
+             }
+ 
+             // Atomic publish: a file at the final path is always complete
+@@ -86,7 +121,7 @@
+     }
+ 
+     /// <summary>Removes cached files for videos that no longer exist and trims to a size limit (oldest access first).</summary>
+-    public void EnforceCacheLimit(IReadOnlyCollection<int> keepIds, long maxSizeBytes = 500L * 1024 * 1024)
++    public void EnforceCacheLimit(IReadOnlyCollection<int> keepIds, long maxSizeBytes = MaxCacheBytes)
+     {
+         List<FileInfo> files = [.. new DirectoryInfo(CacheDir).GetFiles().Where(f => !f.Name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))];
+ 
+diff -ru --strip-trailing-cr loop_src/Services/SyncService.cs loop_fix/Services/SyncService.cs
+--- loop_src/Services/SyncService.cs	2026-12-24 16:08:08.652692700 +0000
++++ loop_fix/Services/SyncService.cs	2026-12-25 12:28:34.254339632 +0000
+@@ -2,6 +2,16 @@
+ 
+ namespace Loop.MAUI.Services;
+ 
++public enum SyncStatus
++{
++    Success,
++    SignInRequired,
++    Failed
++}
++
++/// <summary>Items is always the full saved list, whatever the status.</summary>
++public record SyncResult(SyncStatus Status, List<ShortsListDto> Items);
++
+ public class SyncService
+ {
+     private readonly ApiService _api;
+@@ -15,7 +25,7 @@
+         _authService = authService;
+     }
+ 
+-    public async Task<List<ShortsListDto>> SyncAsync(bool force = false)
++    public async Task<SyncResult> SyncAsync(bool force = false)
+     {
+         try
+         {
+@@ -24,7 +34,7 @@
+             if (string.IsNullOrEmpty(token))
+             {
+                 // No valid token, return cached data only
+-                return await _db.GetShortsAsync();
++                return new SyncResult(SyncStatus.SignInRequired, await _db.GetShortsAsync());
+             }
+ 
+             DateTime lastSync = Preferences.Get(Constants.LastSyncUtcName, Constants.MinDateTime);
+@@ -46,13 +56,18 @@
+             Preferences.Set(Constants.LastSyncUtcName, result.ServerSyncTime);
+ 
+             // Return the full merged list (not just the delta)
+-            return await _db.GetShortsAsync();
++            return new SyncResult(SyncStatus.Success, await _db.GetShortsAsync());
++        }
++        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
++        {
++            // ApiService has already routed to the login page
++            return new SyncResult(SyncStatus.SignInRequired, await _db.GetShortsAsync());
+         }
+         catch (Exception ex)
+         {
+-            // Log error but return cached data
++            // Report the failure, with the saved list so playback can continue
+             System.Diagnostics.Debug.WriteLine($"Sync error: {ex.Message}");
+-            return await _db.GetShortsAsync();
++            return new SyncResult(SyncStatus.Failed, await _db.GetShortsAsync());
+         }
+     }
+ 
+diff -ru --strip-trailing-cr loop_src/ViewModels/SettingsViewModel.cs loop_fix/ViewModels/SettingsViewModel.cs
+--- loop_src/ViewModels/SettingsViewModel.cs	2026-12-24 16:16:32.901383800 +0000
++++ loop_fix/ViewModels/SettingsViewModel.cs	2026-12-25 12:28:34.254598788 +0000
+@@ -63,18 +63,60 @@
+             return;
+         }
+ 
+-        await _syncService.SyncAsync(true);
+-        _cacheService.ClearCache();
++        SyncResult result = await _syncService.SyncAsync(true);
++
++        // ApiService has already opened the login page
++        if (result.Status == SyncStatus.SignInRequired) return;
++
++        Page? page = Application.Current?.Windows.FirstOrDefault()?.Page;
++
++        if (result.Status == SyncStatus.Failed)
++        {
++            if (page != null)
++                await page.DisplayAlertAsync("Sync", "Couldn't check for new videos. Your saved ones still work.", "OK");
++            return;
++        }
++
++        // Remove videos deleted on the server, then replace saved copies one at a time.
++        // Videos not saved yet are downloaded by the player page.
++        _cacheService.EnforceCacheLimit([.. result.Items.Select(s => s.Id)]);
++        bool allRefreshed = await RefreshSavedVideosAsync(result.Items);
++
+         Preferences.Set(Constants.CurrentVideoIndexName, 0);
+         Preferences.Remove(Constants.CurrentVideoIdName);
+         await LoadInfo();
+ 
+-        Page? page = Application.Current?.Windows.FirstOrDefault()?.Page;
+         if (page != null)
+-            await page.DisplayAlertAsync("Sync", "Sync completed. Go back to reload your videos.", "OK");
++            await page.DisplayAlertAsync("Sync",
++                allRefreshed ? "Your videos are up to date." : "The list is up to date, but some videos couldn't be updated. Your saved copies still work.",
++                "OK");
+         NavigationHandler.NavigateTo(new MainPage(serviceProvider));
+     }
+ 
++    private async Task<bool> RefreshSavedVideosAsync(List<ShortsListDto> items)
++    {
++        bool allRefreshed = true;
++        int failuresInARow = 0;
++
++        foreach (ShortsListDto item in items)
++        {
++            try
++            {
++                if (_cacheService.GetCachedPath(item.Id, item.URL) is null) continue;
++                await _cacheService.RefreshAsync(item.Id, item.URL);
++                failuresInARow = 0;
++            }
++            catch (Exception ex)
++            {
++                System.Diagnostics.Debug.WriteLine($"Refresh failed: {ex.Message}");
++                allRefreshed = false;
++                if (++failuresInARow >= 3) break; // connection is probably gone
++            }
++        }
++
++        return allRefreshed;
++    }
++
+     [RelayCommand]
+     private async Task LogoutAsync()
+     {
+diff -ru --strip-trailing-cr loop_src/ViewModels/ShortsViewModel.cs loop_fix/ViewModels/ShortsViewModel.cs
+--- loop_src/ViewModels/ShortsViewModel.cs	2026-12-24 16:08:25.426606000 +0000
++++ loop_fix/ViewModels/ShortsViewModel.cs	2026-12-25 12:29:26.019786970 +0000
+@@ -1,5 +1,4 @@
+ using CommunityToolkit.Mvvm.ComponentModel;
+-using CommunityToolkit.Mvvm.Input;
+ using Loop.MAUI.Models;
+ using Loop.MAUI.Services;
+ using System.Collections.ObjectModel;
+@@ -9,10 +8,16 @@
+ 
+ public partial class ShortsViewModel : ObservableObject
+ {
++    // How long a child waits for one video before the app gives up and says so.
++    // The download itself carries on in the background.
++    private static readonly TimeSpan PrepareTimeout = TimeSpan.FromSeconds(10);
++
+     private readonly SyncService _syncService;
+     private readonly MediaCacheService _cacheService;
+ 
+     private int _index = 0;
++    private bool _isLoading = false;
++    private CancellationTokenSource? _downloads;
+ 
+     [ObservableProperty]
+     private string playPosition = string.Empty; // <-- NEW
+@@ -20,6 +25,10 @@
+     [ObservableProperty]
+     private ShortsListDto? currentVideo;
+ 
++    /// <summary>Message shown over the player. Empty when there is nothing to say.</summary>
++    [ObservableProperty]
++    private string statusMessage = string.Empty;
++
+     public ObservableCollection<ShortsListDto> Shorts { get; } = [];
+ 
+     public ShortsViewModel(SyncService syncService, MediaCacheService cacheService)
+@@ -28,33 +37,64 @@
+         _cacheService = cacheService;
+     }
+ 
++    /// <summary>Shows saved videos, syncs, then downloads the rest. Call on the UI thread.</summary>
+     public async Task LoadOrSyncAsync()
+     {
++        if (_isLoading) return;
++        _isLoading = true;
++
+         try
+         {
++            if (CurrentVideo is null)
++                StatusMessage = "Getting videos ready...";
++
++            // 1. Saved videos first, so the app works offline
+             List<ShortsListDto> items = await _syncService.LoadFromDbAsync();
++            if (items.Count > 0)
++                await LoadListAsync(items);
+ 
+-            await LoadListAsync(items);
++            // 2. Sync with the API
++            SyncResult result = await Task.Run(() => _syncService.SyncAsync());
+ 
+-            // 2. Background sync with API
+-            _ = Task.Run(async () =>
+-            {
+-                // SyncAsync returns the full merged list from the local DB
+-                List<ShortsListDto> merged = await _syncService.SyncAsync();
++            bool changed = result.Items.Count != Shorts.Count
++                || result.Items.Select(m => m.Id).Except(Shorts.Select(x => x.Id)).Any();
++            if (changed || CurrentVideo is null)
++                await LoadListAsync(result.Items);
+ 
+-                if (merged.Count != Shorts.Count || merged.Select(m => m.Id).Except(Shorts.Select(x => x.Id)).Any())
+-                {
+-                    await MainThread.InvokeOnMainThreadAsync(() => LoadListAsync(merged));
+-                }
+-                _cacheService.EnforceCacheLimit([.. merged.Select(m => m.Id)]);
+-            });
++            if (result.Status == SyncStatus.Success)
++                _cacheService.EnforceCacheLimit([.. result.Items.Select(m => m.Id)]);
++
++            ShowSyncStatus(result.Status);
++
++            // 3. Save the whole list for offline use
++            StartDownloads();
+         }
+         catch (Exception ex)
+         {
+             Debug.WriteLine(ex);
++            if (CurrentVideo is null)
++                StatusMessage = "Can't get videos. Check the Wi-Fi, then tap to try again.";
++        }
++        finally
++        {
++            _isLoading = false;
+         }
+     }
+ 
++    private void ShowSyncStatus(SyncStatus status)
++    {
++        if (status == SyncStatus.SignInRequired)
++            StatusMessage = "Ask a parent to sign in again to get new videos.";
++        else if (CurrentVideo is not null)
++            StatusMessage = string.Empty;
++        else if (status == SyncStatus.Success && Shorts.Count == 0)
++            StatusMessage = "No videos yet. Ask a parent to add some.";
++        else if (status == SyncStatus.Success)
++            StatusMessage = "Still downloading. The first video will start when it's ready.";
++        else
++            StatusMessage = "Can't get videos. Check the Wi-Fi, then tap to try again.";
++    }
++
+     private async Task LoadListAsync(List<ShortsListDto> items)
+     {
+         int? currentId = CurrentVideo?.Id;
+@@ -62,83 +102,165 @@
+         foreach (ShortsListDto s in items)
+             Shorts.Add(s);
+ 
+-        if (Shorts.Count > 0)
++        if (Shorts.Count == 0)
+         {
+-            LoadCurrentVideoPosition(currentId);
+-
+-            var nextVideo = _index + 1 < Shorts.Count ? Shorts[_index + 1] : null;
++            CurrentVideo = null;
++            PlayPosition = string.Empty;
++            return;
++        }
+ 
+-            // Pre-cache next
+-            CacheVideo(nextVideo);
++        LoadCurrentVideoPosition(currentId);
+ 
+-            if (CurrentVideo?.Id != Shorts[_index].Id)
+-                await UpdatePlayPositionAsync(Shorts[_index]);
+-            else
+-                PlayPosition = $"{_index + 1} / {Shorts.Count}";
+-        }
+-        else
++        if (CurrentVideo?.Id == Shorts[_index].Id)
+         {
+-            CurrentVideo = null;
+-            PlayPosition = string.Empty;
++            PlayPosition = $"{_index + 1} / {Shorts.Count}";
++            return;
+         }
++
++        ShortsListDto? ready = await FindReadyAsync(_index, 1);
++        if (ready is not null)
++            Show(ready);
+     }
+ 
+-    private void CacheVideo(ShortsListDto? shortVid)
++    /// <summary>
++    /// Finds the video to move to and makes sure it is on the phone, while the current one keeps playing.
++    /// Returns null, with a message on screen, if there is nothing ready to move to.
++    /// </summary>
++    public async Task<ShortsListDto?> PrepareMoveAsync(bool next)
+     {
+-        // Pre-cache next
+-        if (shortVid != null)
++        if (CurrentVideo is null || Shorts.Count < 2) return null;
++
++        int currentId = CurrentVideo.Id;
++        int step = next ? 1 : -1;
++        ShortsListDto wanted = Shorts[Wrap(_index + step, Shorts.Count)];
++
++        if (_cacheService.GetCachedPath(wanted.Id, wanted.URL) is null)
++            StatusMessage = "Getting the next video ready...";
++
++        ShortsListDto? ready = await FindReadyAsync(_index + step, step);
++        if (ready is null || ready.Id == currentId)
+         {
+-            _ = Task.Run(() => _cacheService.GetOrDownloadAsync(shortVid.Id, shortVid.URL));
++            StatusMessage = "That video isn't ready yet. Check the Wi-Fi and try again.";
++            return null;
+         }
++
++        return ready;
+     }
+ 
+-    [RelayCommand]
+-    private async Task Next()
++    /// <summary>Puts a prepared video on screen.</summary>
++    public void Show(ShortsListDto video)
+     {
+-        if (Shorts.Count == 0) return;
++        // The list may have changed while the video was being prepared
++        int found = Shorts.ToList().FindIndex(x => x.Id == video.Id);
++        if (found < 0) return;
+ 
+-        if (_index < Shorts.Count - 1)
+-            _index++;
+-        else
+-            _index = 0;
++        _index = found;
++        CurrentVideo = video;
++        PlayPosition = $"{_index + 1} / {Shorts.Count}";
++        StatusMessage = string.Empty;
++        SaveCurrentVideoPosition();
+ 
+-        await UpdatePlayPositionAsync(Shorts[_index]);
++        // Needed when the list is bigger than the cache and wasn't downloaded in full
++        ShortsListDto? following = _index + 1 < Shorts.Count ? Shorts[_index + 1] : null;
++        if (following is not null)
++            _ = Task.Run(() => TryPrepareAsync(following));
++    }
++
++    /// <summary>The video at start if it can be made ready in time, otherwise the nearest saved one in that direction.</summary>
++    private async Task<ShortsListDto?> FindReadyAsync(int start, int step)
++    {
++        List<ShortsListDto> list = [.. Shorts];
++
++        ShortsListDto wanted = list[Wrap(start, list.Count)];
++        if (await TryPrepareAsync(wanted))
++            return wanted;
++
++        for (int i = 1; i < list.Count; i++)
++        {
++            ShortsListDto candidate = list[Wrap(start + i * step, list.Count)];
++            string? path = _cacheService.GetCachedPath(candidate.Id, candidate.URL);
++            if (path is not null)
++            {
++                candidate.LocalPath = path;
++                return candidate;
++            }
++        }
+ 
+-        var nextVideo = _index + 1 < Shorts.Count ? Shorts[_index + 1] : null;
+-        // Pre-cache next
+-        CacheVideo(nextVideo);
++        return null;
++    }
+ 
++    private async Task<bool> TryPrepareAsync(ShortsListDto video)
++    {
++        try
++        {
++            video.LocalPath = await _cacheService.GetOrDownloadAsync(video.Id, video.URL).WaitAsync(PrepareTimeout);
++            return true;
++        }
++        catch (Exception ex)
++        {
++            Debug.WriteLine($"Video {video.Id} not ready: {ex.Message}");
++            return false;
++        }
+     }
+ 
+-    [RelayCommand]
+-    private async Task Previous()
++    private void StartDownloads()
+     {
++        _downloads?.Cancel();
+         if (Shorts.Count == 0) return;
+ 
+-        if (_index > 0)
+-            _index--;
+-        else
+-            _index = Shorts.Count - 1;
++        _downloads = new CancellationTokenSource();
++        CancellationToken token = _downloads.Token;
+ 
+-        await UpdatePlayPositionAsync(Shorts[_index]);
++        // Nearest first: from the current video to the end, then the ones before it
++        List<ShortsListDto> order = [.. Shorts.Skip(_index), .. Shorts.Take(_index)];
++        _ = Task.Run(() => DownloadAllAsync(order, token));
+     }
+ 
+-    private async Task UpdatePlayPositionAsync(ShortsListDto shortVid)
++    private async Task DownloadAllAsync(List<ShortsListDto> videos, CancellationToken token)
+     {
+-        try
++        int failuresInARow = 0;
++
++        foreach (ShortsListDto video in videos)
+         {
+-            shortVid.LocalPath = await _cacheService.GetOrDownloadAsync(shortVid.Id, shortVid.URL);
++            if (token.IsCancellationRequested) return;
++
++            try
++            {
++                if (_cacheService.GetCachedPath(video.Id, video.URL) is not null) continue;
++
++                // Stop at the cache limit instead of downloading files that would be evicted again
++                if (_cacheService.GetCacheSizeBytes() + (video.Size ?? 0) > MediaCacheService.MaxCacheBytes) break;
++
++                string path = await _cacheService.GetOrDownloadAsync(video.Id, video.URL);
++                failuresInARow = 0;
++
++                // First video took longer than PrepareTimeout: show it now that it has arrived
++                if (CurrentVideo is null && !token.IsCancellationRequested)
++                {
++                    await MainThread.InvokeOnMainThreadAsync(() =>
++                    {
++                        if (CurrentVideo is not null) return;
++                        video.LocalPath = path;
++                        Show(video);
++                    });
++                }
++            }
++            catch (Exception ex)
++            {
++                Debug.WriteLine($"Download failed: {ex.Message}");
++                if (++failuresInARow >= 3) break; // offline; try again at the next load
++            }
+         }
+-        catch (Exception ex)
++
++        if (CurrentVideo is null && !token.IsCancellationRequested)
+         {
+-            Debug.WriteLine($"Download failed: {ex.Message}");
+-            shortVid.LocalPath = shortVid.URL; // fall back to streaming
++            await MainThread.InvokeOnMainThreadAsync(() =>
++                StatusMessage = "Can't get videos. Check the Wi-Fi, then tap to try again.");
+         }
+-        CurrentVideo = shortVid;
+-        PlayPosition = $"{_index + 1} / {Shorts.Count}";
+-        SaveCurrentVideoPosition();
+     }
+ 
++    private static int Wrap(int index, int count) => ((index % count) + count) % count;
++
+     private void SaveCurrentVideoPosition()
+     {
+         Preferences.Set(Constants.CurrentVideoIndexName, _index);
