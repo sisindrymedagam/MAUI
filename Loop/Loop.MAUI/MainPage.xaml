@@ -138,6 +138,21 @@
                         DragCompleted="OnProgressDragCompleted" />
             </Grid>
         </Grid>
+        <!-- Loading, offline and sign-in messages -->
+        <Border VerticalOptions="Center"
+                HorizontalOptions="Center"
+                Margin="32,0"
+                Padding="20,14"
+                BackgroundColor="#CC000000"
+                StrokeThickness="0"
+                InputTransparent="True"
+                IsVisible="{Binding StatusMessage, Converter={StaticResource StringNotEmptyConverter}}">
+            <Label Text="{Binding StatusMessage}"
+                   TextColor="White"
+                   FontSize="16"
+                   HorizontalTextAlignment="Center" />
+        </Border>
+
         <!-- Attach swipe gestures to Grid (not ContentPage) -->
         <Grid.GestureRecognizers>
             <SwipeGestureRecognizer Direction="Up" Swiped="OnSwipedUp" />
