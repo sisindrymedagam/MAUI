@@ -142,3 +142,9 @@ Run the `loop-release-check` skill before any family gets a build. The full list
 - **Self-hosting limits the market.** Treat this stage as a trial with technical families.
 - **Untested deploy.** Nothing has run in Docker yet. Phase 0 exists to find out early.
 - **Child data law.** Mid-May 2027 is the date India's rules begin to bite. Collect little, and ask the lawyer before hosting anyone else's data.
+
+## Status (2026-12-25)
+
+- Server: items 1.1 to 1.10 done and tested (26 tests). Item 1.11 (remove `/api/sync` and `/account/token`) is held back on purpose: remove it only after every phone runs the new app.
+- App: rebuilt on `Loop.Core` with all 27 screens written; Android build succeeds; 49 Core tests pass. The screens have **not been run on a phone or emulator**.
+- Not done by me, needs people or hardware: Dokploy run on a real host, backup restore, real FFmpeg run, phone checks of bugs 1 to 5 and 11, release checks on a phone, filming the 20 starter videos, lawyer check, rotate the exposed Azure Storage key, try with real families.
